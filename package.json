@@ -16,10 +16,14 @@
     "prisma:push": "prisma db push --schema=prisma/schema.prisma"
   },
   "devDependencies": {
+    "prisma": "^5.10.0",
     "typescript": "^5.3.3",
     "vitest": "^1.2.2"
   },
   "engines": {
     "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.10.0"
   }
 }

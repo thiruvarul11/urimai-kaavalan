@@ -1,4 +1,4 @@
-// Urimai Kavalan (உரிமை காவலன்) Prisma Schema
+// Urimai Kavalan Prisma Schema
 
 generator client {
   provider = "prisma-client-js"
@@ -193,7 +193,7 @@ model Court {
   id            String   @id @default(uuid())
   name          String
   code          String   @unique
-  type          String   // e.g. Magistrate, Sessions, High Court
+  type          String
   districtId    String
   institutionId String?
   createdAt     DateTime @default(now())
@@ -304,7 +304,7 @@ model Case {
   courtId          String?
   policeStationId  String?
   status           CaseStatus @default(UNDER_INVESTIGATION)
-  actsAndSections  String     // e.g. "Section 302 IPC / 103 BNS"
+  actsAndSections  String
   arrestDate       DateTime?
   chargesheetDueDate DateTime?
   isBailable       Boolean    @default(true)
@@ -328,7 +328,7 @@ model CaseParty {
   id         String   @id @default(uuid())
   caseId     String
   prisonerId String?
-  partyType  String   // e.g. "ACCUSED", "COMPLAINANT", "VICTIM"
+  partyType  String
   name       String
   createdAt  DateTime @default(now())
 
@@ -362,7 +362,7 @@ model CaseAssignment {
 model CaseEvent {
   id          String   @id @default(uuid())
   caseId      String
-  eventType   String   // e.g. "REMAND_EXTENSION", "BAIL_HEARING", "CHARGESHEET_FILED"
+  eventType   String
   description String
   eventDate   DateTime
   location    String?
@@ -379,7 +379,7 @@ model Document {
   id          String   @id @default(uuid())
   caseId      String
   title       String
-  category    String   // e.g. "FIR", "BAIL_PETITION", "COURT_ORDER", "SURVEY_FORM"
+  category    String
   mimeType    String
   fileUrl     String
   isEncrypted Boolean  @default(true)
@@ -393,7 +393,7 @@ model DocumentVersion {
   id          String   @id @default(uuid())
   documentId  String
   versionNo   Int
-  fileHash    String   // SHA-256 for audit integrity
+  fileHash    String
   uploadedBy  String
   createdAt   DateTime @default(now())
 
@@ -406,7 +406,7 @@ model DocumentVersion {
 
 model LegalDocument {
   id          String   @id @default(uuid())
-  code        String   @unique // e.g. "BNSS_2023", "CRPC_1973"
+  code        String   @unique
   title       String
   statuteType String
   enactedYear Int
@@ -433,7 +433,7 @@ model LegalRuleVersion {
   id          String   @id @default(uuid())
   ruleId      String
   versionNo   Int
-  logicJson   String   // Json rule definition
+  logicJson   String
   effectiveFrom DateTime
   createdAt   DateTime @default(now())
 
@@ -455,7 +455,7 @@ model HumanReview {
   id           String       @id @default(uuid())
   caseId       String
   reviewerId   String
-  reviewType   String       // e.g. "AI_BAIL_DRAFT_REVIEW", "LEGAL_AID_PETITION"
+  reviewType   String
   status       ReviewStatus @default(PENDING)
   comments     String?
   reviewedAt   DateTime?
@@ -494,12 +494,12 @@ model Notification {
 model AuditLog {
   id         String   @id @default(uuid())
   userId     String?
-  action     String   // e.g. "USER_LOGIN", "VIEW_CASE", "CREATE_DOCUMENT"
+  action     String
   entityType String
   entityId   String?
   ipAddress  String?
   userAgent  String?
-  payload    String?  // JSON string
+  payload    String?
   createdAt  DateTime @default(now())
 
   user       User?    @relation(fields: [userId], references: [id])
@@ -510,7 +510,7 @@ model AuditLog {
 
 model IntegrationLog {
   id             String   @id @default(uuid())
-  systemName     String   // e.g. "eCourts", "ICJS", "ePrisons"
+  systemName     String
   endpoint       String
   requestStatus  String
   responseCode   Int
