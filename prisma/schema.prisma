@@ -36,6 +36,8 @@ model User {
   lawyerProfile             Lawyer?
   plvProfile                PLV?
   legalSourceVerifications  LegalSourceVerification[]
+  legalReviews              HumanLegalReview[]
+  citationValidations       LegalCitationValidation[]
 }
 
 model Role {
@@ -244,6 +246,7 @@ model Case {
   events        CaseEvent[]
   documents     Document[]
   humanReviews  HumanReview[]
+  legalReviews  HumanLegalReview[]
 }
 
 model CaseParty {
@@ -344,7 +347,7 @@ model LegalSource {
   sha256Hash         String   @unique
   sourceType         String   @default("STATUTE_ACT")
   verificationStatus String   @default("SOURCE_IMPORTED")
-  ingestionStatus    String   @default("NOT_PROCESSED") // NOT_PROCESSED, PROCESSING, PROCESSED, FAILED, REQUIRES_OCR
+  ingestionStatus    String   @default("NOT_PROCESSED")
   supersededById     String?
   amendmentNotes     String?
   commencementDate   DateTime?
@@ -413,10 +416,10 @@ model LegalProvision {
   sectionTitle    String
   subsection      String?
   clause          String?
-  provisionText   String    // Verbatim exact unparaphrased statutory text
+  provisionText   String
   pageNumber      Int
-  sourceHash      String    // Parent PDF SHA-256 hash
-  ingestionStatus String    @default("PROCESSED") // PROCESSED, REQUIRES_OCR, FAILED
+  sourceHash      String
+  ingestionStatus String    @default("PROCESSED")
   effectiveFrom   DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -427,6 +430,38 @@ model LegalProvision {
   @@unique([legalSourceId, sectionNumber])
   @@index([sectionNumber])
   @@index([actName])
+}
+
+// ==========================================
+// CITATION VALIDATION & EXPLAINABILITY (PHASE 2C)
+// ==========================================
+
+model LegalCitationValidation {
+  id               String   @id @default(uuid())
+  userId           String?
+  inputText        String
+  isValid          Boolean  @default(false)
+  validCitations   String   // JSON array of verified provision records
+  invalidCitations String   // JSON array of invalid/unverified section numbers
+  rejectionReason  String?
+  createdAt        DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+}
+
+model HumanLegalReview {
+  id            String    @id @default(uuid())
+  reviewerId    String
+  caseId        String?
+  draftText     String
+  reviewStatus  String    @default("AI_DRAFT") // AI_DRAFT, SOURCE_VALIDATED, HUMAN_REVIEW_REQUIRED, HUMAN_REVIEWED, REJECTED
+  reviewerNotes String?
+  reviewedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  reviewer User  @relation(fields: [reviewerId], references: [id])
+  case     Case? @relation(fields: [caseId], references: [id])
 }
 
 model LegalRule {

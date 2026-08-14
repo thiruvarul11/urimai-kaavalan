@@ -3,3 +3,4 @@ export * from './ai';
 export * from './integrations';
 export * from './legalSource';
 export * from './legalProvision';
+export * from './legalRetrieval';
