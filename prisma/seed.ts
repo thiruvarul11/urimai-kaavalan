@@ -12,6 +12,9 @@ async function main() {
   console.log('Seed: Starting synthetic demo data seeding for Urimai Kavalan...');
 
   // Clean existing tables safely in reverse dependency order
+  await prisma.rAGPromptLog.deleteMany();
+  await prisma.rAGPetitionDraft.deleteMany();
+  await prisma.legalEmbeddingChunk.deleteMany();
   await prisma.humanOverrideLog.deleteMany();
   await prisma.decisionSupportRecord.deleteMany();
   await prisma.proceduralRule.deleteMany();
@@ -91,6 +94,15 @@ async function main() {
     },
   });
 
+  const ngoInst = await prisma.institution.create({
+    data: {
+      name: 'Tamil Nadu Human Rights & Legal Aid NGO Foundation',
+      type: 'NGO',
+      districtId: chennai.id,
+      address: 'Egmore, Chennai - 600008',
+    },
+  });
+
   // 3. Create Entity Records
   const dlsaRecord = await prisma.dLSA.create({
     data: {
@@ -130,7 +142,7 @@ async function main() {
     },
   });
 
-  // 4. Create System Users
+  // 4. Create System Users (All 11 Roles)
   const passwordHash = await bcrypt.hash('Password123!', 10);
 
   const familyUser = await prisma.user.create({
@@ -227,6 +239,27 @@ async function main() {
       fullName: 'Court Registrar Sessions Court',
       role: 'COURT',
       institutionId: courtInst.id,
+      isVerified: true,
+    },
+  });
+
+  await prisma.user.create({
+    data: {
+      email: 'research@demo.urimaikavalan.org',
+      passwordHash,
+      fullName: 'Dr. A. Judicial Research Fellow',
+      role: 'JUDICIAL_RESEARCH',
+      isVerified: true,
+    },
+  });
+
+  await prisma.user.create({
+    data: {
+      email: 'ngo@demo.urimaikavalan.org',
+      passwordHash,
+      fullName: 'S. Legal Aid NGO Coordinator',
+      role: 'NGO',
+      institutionId: ngoInst.id,
       isVerified: true,
     },
   });
