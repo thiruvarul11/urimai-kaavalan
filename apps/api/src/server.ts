@@ -6,6 +6,7 @@ import { authRouter } from './routes/auth';
 import { casesRouter } from './routes/cases';
 import { documentsRouter } from './routes/documents';
 import { notificationsRouter } from './routes/notifications';
+import { legalSourcesRouter } from './routes/legalSources';
 import { MockAIProvider } from './providers/aiMock';
 import { MockECourtsProvider } from './providers/govMock';
 
@@ -22,6 +23,7 @@ export function createServer(): Express {
   app.use('/api/cases', casesRouter);
   app.use('/api/documents', documentsRouter);
   app.use('/api/notifications', notificationsRouter);
+  app.use('/api/legal-sources', legalSourcesRouter);
 
   // Demo status routes for AI and Government mock providers
   app.get('/api/providers/ai-status', async (_req: Request, res: Response) => {

@@ -1,5 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import path from 'path';
+import { LegalSourceService } from '../apps/api/src/services/legalSourceService';
 
 const prisma = new PrismaClient();
 
@@ -26,6 +28,8 @@ async function main() {
   await prisma.institution.deleteMany();
   await prisma.district.deleteMany();
   await prisma.userRole.deleteMany();
+  await prisma.legalSourceVerification.deleteMany();
+  await prisma.legalSource.deleteMany();
   await prisma.user.deleteMany();
 
   // 1. Create Districts
@@ -215,6 +219,16 @@ async function main() {
     },
   });
 
+  const reviewerUser = await prisma.user.create({
+    data: {
+      email: 'reviewer@demo.urimaikavalan.org',
+      passwordHash,
+      fullName: 'Legal Reviewer Officer',
+      role: 'LEGAL_REVIEWER',
+      isVerified: true,
+    },
+  });
+
   await prisma.user.create({
     data: {
       email: 'admin@demo.urimaikavalan.org',
@@ -225,7 +239,13 @@ async function main() {
     },
   });
 
-  // 5. Create Synthetic Prisoner Records
+  // 5. Ingest Legal Corpus PDFs (Phase 2A)
+  console.log('Seed: Scanning legal-corpus directory for official India Code PDFs...');
+  const corpusDir = path.join(__dirname, '../legal-corpus');
+  const sources = await LegalSourceService.scanCorpusDirectory(corpusDir, reviewerUser.id);
+  console.log(`Seed: Ingested ${sources.length} legal sources with status SOURCE_IMPORTED.`);
+
+  // 6. Create Synthetic Prisoner Records
   const prisoner = await prisma.prisoner.create({
     data: {
       fullName: 'Murugan S. (Synthetic Demo Record)',
@@ -240,7 +260,7 @@ async function main() {
     },
   });
 
-  // 6. Create Synthetic Cases
+  // 7. Create Synthetic Cases
   const demoCase = await prisma.case.create({
     data: {
       caseNumber: 'Crl.OP/2026/1029',
@@ -255,7 +275,7 @@ async function main() {
     },
   });
 
-  // 7. Case Parties & Assignments
+  // 8. Case Parties & Assignments
   await prisma.caseParty.create({
     data: {
       caseId: demoCase.id,
@@ -275,7 +295,6 @@ async function main() {
     },
   });
 
-  // Create assignments individually for SQLite compatibility
   await prisma.caseAssignment.create({
     data: { caseId: demoCase.id, userId: familyUser.id, roleAssigned: 'FAMILY' },
   });
@@ -286,7 +305,7 @@ async function main() {
     data: { caseId: demoCase.id, userId: plvUser.id, roleAssigned: 'PLV' },
   });
 
-  // 8. Case Events
+  // 9. Case Events
   await prisma.caseEvent.create({
     data: {
       caseId: demoCase.id,
@@ -305,51 +324,6 @@ async function main() {
       location: 'Chennai Magistrate Court',
     },
   });
-  await prisma.caseEvent.create({
-    data: {
-      caseId: demoCase.id,
-      eventType: 'REMAND',
-      description: 'Remanded to 14 days judicial custody at Central Prison Puzhal I.',
-      eventDate: new Date('2026-07-19T11:00:00Z'),
-      location: 'Central Prison Puzhal I',
-    },
-  });
-  await prisma.caseEvent.create({
-    data: {
-      caseId: demoCase.id,
-      eventType: 'BAIL_APPLICATION',
-      description: 'Statutory legal aid bail application drafted by DLSA Panel Advocate.',
-      eventDate: new Date('2026-08-05T14:20:00Z'),
-      location: 'DLSA Clinic Chennai',
-    },
-  });
-  await prisma.caseEvent.create({
-    data: {
-      caseId: demoCase.id,
-      eventType: 'HEARING',
-      description: 'Bail hearing scheduled before Principal Sessions Judge.',
-      eventDate: new Date('2026-08-20T10:30:00Z'),
-      location: 'Court Hall No. 4, Sessions Court, Chennai',
-    },
-  });
-
-  // 9. Case Documents
-  await prisma.document.create({
-    data: {
-      caseId: demoCase.id,
-      title: 'Copy of FIR No. 421/2026',
-      category: 'FIR',
-      mimeType: 'application/pdf',
-      fileUrl: 'https://demo.urimaikavalan.org/docs/fir_421_2026.pdf',
-      versions: {
-        create: {
-          versionNo: 1,
-          fileHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-          uploadedBy: prisonUser.id,
-        },
-      },
-    },
-  });
 
   // 10. Notifications
   await prisma.notification.create({
@@ -359,22 +333,8 @@ async function main() {
       message: 'DLSA Panel Advocate R. Ramanathan has submitted the bail petition for Murugan S.',
     },
   });
-  await prisma.notification.create({
-    data: {
-      userId: familyUser.id,
-      title: 'Upcoming Hearing Reminder',
-      message: 'Bail hearing is scheduled for 20th August 2026 at Court Hall No. 4.',
-    },
-  });
-  await prisma.notification.create({
-    data: {
-      userId: advocateUser.id,
-      title: 'New Legal Aid Case Assigned',
-      message: 'You have been assigned as Panel Advocate for Case Crl.OP/2026/1029 by DLSA Chennai.',
-    },
-  });
 
-  console.log('Seed: Synthetic demo data successfully seeded!');
+  console.log('Seed: Synthetic demo data & Legal Source Registry successfully seeded!');
 }
 
 main()

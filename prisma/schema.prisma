@@ -26,15 +26,16 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  institution   Institution? @relation(fields: [institutionId], references: [id])
-  userRoles     UserRole[]
-  assignments   CaseAssignment[]
-  auditLogs     AuditLog[]
-  humanReviews  HumanReview[]
-  consents      Consent[]
-  notifications Notification[]
-  lawyerProfile Lawyer?
-  plvProfile    PLV?
+  institution               Institution?              @relation(fields: [institutionId], references: [id])
+  userRoles                 UserRole[]
+  assignments               CaseAssignment[]
+  auditLogs                 AuditLog[]
+  humanReviews              HumanReview[]
+  consents                  Consent[]
+  notifications             Notification[]
+  lawyerProfile             Lawyer?
+  plvProfile                PLV?
+  legalSourceVerifications  LegalSourceVerification[]
 }
 
 model Role {
@@ -322,32 +323,70 @@ model DocumentVersion {
 }
 
 // ==========================================
-// LEGAL RULES & AI RAG SAFETY
+// LEGAL SOURCE REGISTRY & PROVENANCE (PHASE 2A)
 // ==========================================
 
-model LegalDocument {
-  id          String   @id @default(uuid())
-  code        String   @unique
-  title       String
-  statuteType String
-  enactedYear Int
-  pdfUrl      String?
-  createdAt   DateTime @default(now())
+model LegalSource {
+  id                 String   @id @default(uuid())
+  officialTitle      String
+  shortTitle         String
+  actNumber          String?
+  year               Int
+  sourceAuthority    String   @default("India Code / Government of India")
+  sourceRepository   String   @default("India Code Repository (indiacode.nic.in)")
+  officialSourceUrl  String?
+  filename           String   @unique
+  filePath           String
+  language           String   @default("en")
+  documentVersion    String?
+  jurisdiction       String   @default("India / Central")
+  fileSizeBytes      Int
+  sha256Hash         String   @unique
+  sourceType         String   @default("STATUTE_ACT") // STATUTE_ACT, AMENDMENT, GAZETTE, JUDGMENT
+  verificationStatus String   @default("SOURCE_IMPORTED") // SOURCE_IMPORTED, PENDING_REVIEW, VERIFIED, SUPERSEDED, REJECTED
+  supersededById     String?
+  amendmentNotes     String?
+  commencementDate   DateTime?
+  effectiveFrom      DateTime?
+  repealStatus       Boolean  @default(false)
+  notes              String?
+  ingestedAt         DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
-  rules     LegalRule[]
-  aiSources AISource[]
+  rules         LegalRule[]
+  aiSources     AISource[]
+  verifications LegalSourceVerification[]
+
+  supersededBy LegalSource?  @relation("SourceSupersession", fields: [supersededById], references: [id])
+  supersedes   LegalSource[] @relation("SourceSupersession")
+
+  @@index([sha256Hash])
+  @@index([verificationStatus])
+}
+
+model LegalSourceVerification {
+  id             String   @id @default(uuid())
+  legalSourceId  String
+  reviewerId     String
+  previousStatus String
+  newStatus      String
+  notes          String?
+  verifiedAt     DateTime @default(now())
+
+  legalSource LegalSource @relation(fields: [legalSourceId], references: [id], onDelete: Cascade)
+  reviewer    User        @relation(fields: [reviewerId], references: [id])
 }
 
 model LegalRule {
   id              String   @id @default(uuid())
-  legalDocId      String
+  legalSourceId   String?
   sectionNumber   String
   title           String
   isDeterministic Boolean  @default(true)
   createdAt       DateTime @default(now())
 
-  legalDoc LegalDocument      @relation(fields: [legalDocId], references: [id])
-  versions LegalRuleVersion[]
+  legalSource LegalSource?       @relation(fields: [legalSourceId], references: [id])
+  versions    LegalRuleVersion[]
 }
 
 model LegalRuleVersion {
@@ -362,14 +401,14 @@ model LegalRuleVersion {
 }
 
 model AISource {
-  id          String   @id @default(uuid())
-  legalDocId  String
-  chunkText   String
-  embeddingId String?
-  confidence  Float    @default(1.0)
-  createdAt   DateTime @default(now())
+  id            String   @id @default(uuid())
+  legalSourceId String?
+  chunkText     String
+  embeddingId   String?
+  confidence    Float    @default(1.0)
+  createdAt     DateTime @default(now())
 
-  legalDoc LegalDocument @relation(fields: [legalDocId], references: [id])
+  legalSource LegalSource? @relation(fields: [legalSourceId], references: [id])
 }
 
 model HumanReview {
