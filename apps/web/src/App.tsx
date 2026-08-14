@@ -96,6 +96,9 @@ export const App: React.FC = () => {
                 <Route path="/research/*" element={<InstitutionalShell />} />
                 <Route path="/admin/*" element={<InstitutionalShell />} />
               </Route>
+
+              {/* Fallback Route */}
+              <Route path="*" element={<LandingPage />} />
             </Routes>
           </main>
           <Footer />

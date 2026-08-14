@@ -63,8 +63,15 @@ export const Login: React.FC = () => {
       case 'COURT':
         navigate('/court/dashboard');
         break;
+      case 'JUDICIAL_RESEARCH':
+        navigate('/research/dashboard');
+        break;
+      case 'ADMIN':
+      case 'LEGAL_REVIEWER':
+        navigate('/admin/dashboard');
+        break;
       default:
-        navigate('/dashboard');
+        navigate('/family/dashboard');
         break;
     }
   };
@@ -129,6 +136,34 @@ export const Login: React.FC = () => {
                 className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 text-left font-medium"
               >
                 DLSA Officer
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDemoLogin('police@demo.urimaikavalan.org')}
+                className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 text-left font-medium"
+              >
+                Police Officer
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDemoLogin('prison@demo.urimaikavalan.org')}
+                className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 text-left font-medium"
+              >
+                Prison Officer
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDemoLogin('reviewer@demo.urimaikavalan.org')}
+                className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 text-left font-medium"
+              >
+                Legal Reviewer
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDemoLogin('admin@demo.urimaikavalan.org')}
+                className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 text-left font-medium"
+              >
+                System Admin
               </button>
             </div>
           </div>
@@ -197,3 +232,5 @@ export const Login: React.FC = () => {
     </div>
   );
 };
+
+export default Login;
