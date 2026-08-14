@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.yarn/
+
+# Build & Dist Outputs
+dist/
+build/
+out/
+.next/
+.cache/
+*.tsbuildinfo
+
+# Environment Variables & Secrets
+.env
+.env.local
+.env.production
+.env.staging
+.env.test
+!.env.example
+
+# Database & Prisma
+prisma/*.db
+prisma/*.db-journal
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Testing & Coverage
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+
+# Operating System & IDEs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Antigravity artifacts (local)
+scratch/
