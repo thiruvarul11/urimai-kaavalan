@@ -1,83 +1,12 @@
-// Urimai Kavalan Prisma Schema
+// Urimai Kavalan Local Development Schema (SQLite)
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
-}
-
-// ==========================================
-// ENUMS
-// ==========================================
-
-enum UserRoleType {
-  FAMILY
-  ADVOCATE
-  PLV
-  DLSA
-  POLICE
-  PRISON
-  COURT
-  JUDICIAL_RESEARCH
-  NGO
-  ADMIN
-  LEGAL_REVIEWER
-}
-
-enum AppEnvironment {
-  development
-  test
-  demo
-  pilot
-  production
-}
-
-enum InstitutionType {
-  COURT
-  POLICE_STATION
-  PRISON
-  DLSA
-  NGO
-  RESEARCH_INSTITUTE
-}
-
-enum CaseStatus {
-  PRE_ARREST
-  REMAND_PENDING
-  UNDER_INVESTIGATION
-  CHARGESHEET_FILED
-  BAIL_APPLIED
-  BAIL_GRANTED
-  BAIL_REJECTED
-  TRIAL_UNDERWAY
-  DISPOSED
-  APPEAL_PENDING
-}
-
-enum CustodyStatus {
-  POLICE_CUSTODY
-  JUDICIAL_CUSTODY
-  OUT_ON_BAIL
-  RELEASED_ON_DISCHARGE
-  ACQUITTED
-  CONVICTED
-}
-
-enum RiskLevel {
-  LOW
-  MEDIUM
-  HIGH
-  CRITICAL
-}
-
-enum ReviewStatus {
-  PENDING
-  APPROVED
-  REJECTED
-  MODIFICATIONS_REQUESTED
+  provider = "sqlite"
+  url      = "file:./dev.db"
 }
 
 // ==========================================
@@ -85,17 +14,17 @@ enum ReviewStatus {
 // ==========================================
 
 model User {
-  id            String    @id @default(uuid())
-  email         String    @unique
+  id            String   @id @default(uuid())
+  email         String   @unique
   passwordHash  String
   fullName      String
   phone         String?
-  role          UserRoleType @default(FAMILY)
-  isActive      Boolean   @default(true)
-  isVerified    Boolean   @default(false)
+  role          String   @default("FAMILY") // UserRoleType
+  isActive      Boolean  @default(true)
+  isVerified    Boolean  @default(false)
   institutionId String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   institution   Institution? @relation(fields: [institutionId], references: [id])
   userRoles     UserRole[]
@@ -106,17 +35,14 @@ model User {
   notifications Notification[]
   lawyerProfile Lawyer?
   plvProfile    PLV?
-
-  @@index([email])
-  @@index([role])
 }
 
 model Role {
-  id          String    @id @default(uuid())
-  name        UserRoleType @unique
+  id          String   @id @default(uuid())
+  name        String   @unique
   description String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   userRoles   UserRole[]
   permissions RolePermission[]
@@ -171,22 +97,22 @@ model District {
 }
 
 model Institution {
-  id          String          @id @default(uuid())
-  name        String
-  type        InstitutionType
-  districtId  String
-  address     String?
+  id           String   @id @default(uuid())
+  name         String
+  type         String   // InstitutionType: COURT, POLICE_STATION, PRISON, DLSA, NGO
+  districtId   String
+  address      String?
   contactEmail String?
   contactPhone String?
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  district    District       @relation(fields: [districtId], references: [id])
-  users       User[]
-  courts      Court[]
+  district       District        @relation(fields: [districtId], references: [id])
+  users          User[]
+  courts         Court[]
   policeStations PoliceStation[]
-  prisons     Prison[]
-  dlsas       DLSA[]
+  prisons        Prison[]
+  dlsas          DLSA[]
 }
 
 model Court {
@@ -257,8 +183,8 @@ model Lawyer {
   isPanelLawyer  Boolean  @default(false)
   createdAt      DateTime @default(now())
 
-  user           User     @relation(fields: [userId], references: [id])
-  dlsa           DLSA?    @relation(fields: [dlsaId], references: [id])
+  user User  @relation(fields: [userId], references: [id])
+  dlsa DLSA? @relation(fields: [dlsaId], references: [id])
 }
 
 model PLV {
@@ -269,28 +195,26 @@ model PLV {
   assignedArea String?
   createdAt    DateTime @default(now())
 
-  user         User     @relation(fields: [userId], references: [id])
-  dlsa         DLSA?    @relation(fields: [dlsaId], references: [id])
+  user User  @relation(fields: [userId], references: [id])
+  dlsa DLSA? @relation(fields: [dlsaId], references: [id])
 }
 
 model Prisoner {
-  id               String        @id @default(uuid())
+  id               String   @id @default(uuid())
   fullName         String
   gender           String
   age              Int?
   prisonId         String?
-  custodyNumber    String        @unique
-  custodyStatus    CustodyStatus @default(JUDICIAL_CUSTODY)
+  custodyNumber    String   @unique
+  custodyStatus    String   @default("JUDICIAL_CUSTODY") // CustodyStatus
   admissionDate    DateTime
   maxSentenceYears Float?
-  is436AEligible   Boolean       @default(false)
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  is436AEligible   Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
-  prison           Prison?       @relation(fields: [prisonId], references: [id])
-  cases            CaseParty[]
-
-  @@index([custodyStatus])
+  prison Prison?     @relation(fields: [prisonId], references: [id])
+  cases  CaseParty[]
 }
 
 // ==========================================
@@ -298,30 +222,27 @@ model Prisoner {
 // ==========================================
 
 model Case {
-  id               String     @id @default(uuid())
-  caseNumber       String     @unique
-  firNumber        String?
-  courtId          String?
-  policeStationId  String?
-  status           CaseStatus @default(UNDER_INVESTIGATION)
-  actsAndSections  String
-  arrestDate       DateTime?
+  id                 String    @id @default(uuid())
+  caseNumber         String    @unique
+  firNumber          String?
+  courtId            String?
+  policeStationId    String?
+  status             String    @default("UNDER_INVESTIGATION") // CaseStatus
+  actsAndSections    String
+  arrestDate         DateTime?
   chargesheetDueDate DateTime?
-  isBailable       Boolean    @default(true)
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
+  isBailable         Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-  court            Court?             @relation(fields: [courtId], references: [id])
-  policeStation    PoliceStation?     @relation(fields: [policeStationId], references: [id])
-  parties          CaseParty[]
-  familyMembers    CaseFamilyMember[]
-  assignments      CaseAssignment[]
-  events           CaseEvent[]
-  documents        Document[]
-  humanReviews     HumanReview[]
-
-  @@index([caseNumber])
-  @@index([status])
+  court         Court?             @relation(fields: [courtId], references: [id])
+  policeStation PoliceStation?     @relation(fields: [policeStationId], references: [id])
+  parties       CaseParty[]
+  familyMembers CaseFamilyMember[]
+  assignments   CaseAssignment[]
+  events        CaseEvent[]
+  documents     Document[]
+  humanReviews  HumanReview[]
 }
 
 model CaseParty {
@@ -332,8 +253,8 @@ model CaseParty {
   name       String
   createdAt  DateTime @default(now())
 
-  case       Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
-  prisoner   Prisoner? @relation(fields: [prisonerId], references: [id])
+  case     Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  prisoner Prisoner? @relation(fields: [prisonerId], references: [id])
 }
 
 model CaseFamilyMember {
@@ -345,18 +266,18 @@ model CaseFamilyMember {
   isVerified   Boolean  @default(false)
   createdAt    DateTime @default(now())
 
-  case         Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
 }
 
 model CaseAssignment {
-  id         String   @id @default(uuid())
-  caseId     String
-  userId     String
-  roleAssigned UserRoleType
-  assignedAt DateTime @default(now())
+  id           String   @id @default(uuid())
+  caseId       String
+  userId       String
+  roleAssigned String   // UserRoleType
+  assignedAt   DateTime @default(now())
 
-  case       Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
-  user       User     @relation(fields: [userId], references: [id])
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
 }
 
 model CaseEvent {
@@ -368,7 +289,7 @@ model CaseEvent {
   location    String?
   createdAt   DateTime @default(now())
 
-  case        Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
 }
 
 // ==========================================
@@ -385,19 +306,19 @@ model Document {
   isEncrypted Boolean  @default(true)
   createdAt   DateTime @default(now())
 
-  case        Case              @relation(fields: [caseId], references: [id], onDelete: Cascade)
-  versions    DocumentVersion[]
+  case     Case              @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  versions DocumentVersion[]
 }
 
 model DocumentVersion {
-  id          String   @id @default(uuid())
-  documentId  String
-  versionNo   Int
-  fileHash    String
-  uploadedBy  String
-  createdAt   DateTime @default(now())
+  id         String   @id @default(uuid())
+  documentId String
+  versionNo  Int
+  fileHash   String
+  uploadedBy String
+  createdAt  DateTime @default(now())
 
-  document    Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
 }
 
 // ==========================================
@@ -413,67 +334,67 @@ model LegalDocument {
   pdfUrl      String?
   createdAt   DateTime @default(now())
 
-  rules       LegalRule[]
-  aiSources   AISource[]
+  rules     LegalRule[]
+  aiSources AISource[]
 }
 
 model LegalRule {
-  id            String   @id @default(uuid())
-  legalDocId    String
-  sectionNumber String
-  title         String
-  isDeterministic Boolean @default(true)
-  createdAt     DateTime @default(now())
+  id              String   @id @default(uuid())
+  legalDocId      String
+  sectionNumber   String
+  title           String
+  isDeterministic Boolean  @default(true)
+  createdAt       DateTime @default(now())
 
-  legalDoc      LegalDocument      @relation(fields: [legalDocId], references: [id])
-  versions      LegalRuleVersion[]
+  legalDoc LegalDocument      @relation(fields: [legalDocId], references: [id])
+  versions LegalRuleVersion[]
 }
 
 model LegalRuleVersion {
-  id          String   @id @default(uuid())
-  ruleId      String
-  versionNo   Int
-  logicJson   String
+  id            String   @id @default(uuid())
+  ruleId        String
+  versionNo     Int
+  logicJson     String
   effectiveFrom DateTime
-  createdAt   DateTime @default(now())
+  createdAt     DateTime @default(now())
 
-  rule        LegalRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  rule LegalRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
 }
 
 model AISource {
-  id           String   @id @default(uuid())
-  legalDocId   String
-  chunkText    String
-  embeddingId  String?
-  confidence   Float    @default(1.0)
-  createdAt    DateTime @default(now())
+  id          String   @id @default(uuid())
+  legalDocId  String
+  chunkText   String
+  embeddingId String?
+  confidence  Float    @default(1.0)
+  createdAt   DateTime @default(now())
 
-  legalDoc     LegalDocument @relation(fields: [legalDocId], references: [id])
+  legalDoc LegalDocument @relation(fields: [legalDocId], references: [id])
 }
 
 model HumanReview {
-  id           String       @id @default(uuid())
-  caseId       String
-  reviewerId   String
-  reviewType   String
-  status       ReviewStatus @default(PENDING)
-  comments     String?
-  reviewedAt   DateTime?
-  createdAt    DateTime     @default(now())
+  id         String    @id @default(uuid())
+  caseId     String
+  reviewerId String
+  reviewType String
+  status     String    @default("PENDING")
+  comments   String?
+  reviewedAt DateTime?
+  createdAt  DateTime  @default(now())
 
-  case         Case         @relation(fields: [caseId], references: [id])
-  reviewer     User         @relation(fields: [reviewerId], references: [id])
+  case     Case @relation(fields: [caseId], references: [id])
+  reviewer User @relation(fields: [reviewerId], references: [id])
 }
 
 model Consent {
-  id          String   @id @default(uuid())
-  userId      String
-  purpose     String
-  isGranted   Boolean  @default(true)
-  ipAddress   String?
-  createdAt   DateTime @default(now())
+  id        String   @id @default(uuid())
+  userId    String
+  purpose   String
+  isGranted Boolean  @default(true)
+  ipAddress String?
+  createdAt DateTime @default(now())
 
-  user        User     @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id])
 }
 
 // ==========================================
@@ -488,7 +409,7 @@ model Notification {
   isRead    Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model AuditLog {
@@ -502,21 +423,16 @@ model AuditLog {
   payload    String?
   createdAt  DateTime @default(now())
 
-  user       User?    @relation(fields: [userId], references: [id])
-
-  @@index([action])
-  @@index([createdAt])
+  user User? @relation(fields: [userId], references: [id])
 }
 
 model IntegrationLog {
-  id             String   @id @default(uuid())
-  systemName     String
-  endpoint       String
-  requestStatus  String
-  responseCode   Int
-  errorMessage   String?
-  environment    AppEnvironment @default(demo)
-  createdAt      DateTime @default(now())
-
-  @@index([systemName])
+  id            String   @id @default(uuid())
+  systemName    String
+  endpoint      String
+  requestStatus String
+  responseCode  Int
+  errorMessage  String?
+  environment   String   @default("demo")
+  createdAt     DateTime @default(now())
 }

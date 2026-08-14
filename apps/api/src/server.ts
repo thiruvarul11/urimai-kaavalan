@@ -2,6 +2,10 @@ import express, { Express, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { healthRouter } from './routes/health';
+import { authRouter } from './routes/auth';
+import { casesRouter } from './routes/cases';
+import { documentsRouter } from './routes/documents';
+import { notificationsRouter } from './routes/notifications';
 import { MockAIProvider } from './providers/aiMock';
 import { MockECourtsProvider } from './providers/govMock';
 
@@ -12,29 +16,24 @@ export function createServer(): Express {
   app.use(cors());
   app.use(express.json());
 
-  // Mount API health router
+  // Mount API routers
   app.use('/api', healthRouter);
+  app.use('/api/auth', authRouter);
+  app.use('/api/cases', casesRouter);
+  app.use('/api/documents', documentsRouter);
+  app.use('/api/notifications', notificationsRouter);
 
-  // Demo status route for AI provider state check
+  // Demo status routes for AI and Government mock providers
   app.get('/api/providers/ai-status', async (_req: Request, res: Response) => {
     const provider = new MockAIProvider();
     const result = await provider.generateDraft('Sample Health Check Prompt');
-    res.json({
-      success: true,
-      provider: 'MockAIProvider',
-      result,
-    });
+    res.json({ success: true, provider: 'MockAIProvider', result });
   });
 
-  // Demo status route for Government integration state check
   app.get('/api/integrations/ecourts-status', async (_req: Request, res: Response) => {
     const provider = new MockECourtsProvider();
     const result = await provider.getCaseStatus('DEMO-CINO-12345');
-    res.json({
-      success: true,
-      provider: 'MockECourtsProvider',
-      result,
-    });
+    res.json({ success: true, provider: 'MockECourtsProvider', result });
   });
 
   // Global Error Handler
