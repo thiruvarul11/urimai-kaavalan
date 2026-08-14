@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Scale, LogIn, Key, Mail, Shield, Sparkles } from 'lucide-react';
+import { Scale, LogIn, Key, Mail, Shield, Sparkles, AlertCircle } from 'lucide-react';
 import { UserRole } from '@urimai-kaavalan/types';
 
 export const Login: React.FC = () => {
@@ -18,24 +18,43 @@ export const Login: React.FC = () => {
     setError(null);
     setLoading(true);
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s safe timeout
+
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: email.trim(), password }),
+        signal: controller.signal,
       });
 
-      const json = await res.json();
+      clearTimeout(timeoutId);
+
+      const contentType = res.headers.get('content-type');
+      let json;
+      if (contentType && contentType.includes('application/json')) {
+        json = await res.json();
+      } else {
+        const rawText = await res.text();
+        throw new Error(rawText || `Server error (HTTP ${res.status}).`);
+      }
+
       if (!res.ok || !json.success) {
-        throw new Error(json.error?.message || 'Login failed.');
+        throw new Error(json.error?.message || 'Invalid email or password.');
       }
 
       login(json.data.token, json.data.user);
       redirectUserByRole(json.data.user.role);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Login failed.';
-      setError(msg);
+      if (err instanceof Error && err.name === 'AbortError') {
+        setError('Authentication request timed out after 10s. Please ensure API server is running on port 3001.');
+      } else {
+        const msg = err instanceof Error ? err.message : 'Login failed.';
+        setError(msg);
+      }
     } finally {
+      clearTimeout(timeoutId);
       setLoading(false);
     }
   };
@@ -79,6 +98,7 @@ export const Login: React.FC = () => {
   const handleDemoLogin = (demoEmail: string) => {
     setEmail(demoEmail);
     setPassword('Password123!');
+    setError(null);
   };
 
   return (
@@ -177,8 +197,9 @@ export const Login: React.FC = () => {
           </div>
 
           {error && (
-            <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-xs font-medium">
-              {error}
+            <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-xs font-medium flex items-start space-x-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
             </div>
           )}
 
