@@ -13,17 +13,39 @@ import { legalRulesRouter } from './routes/legalRules';
 import { proceduralRulesRouter } from './routes/proceduralRules';
 import { decisionSupportRouter } from './routes/decisionSupport';
 import { ragRouter } from './routes/rag';
+import { apiRateLimiter, authRateLimiter } from './middleware/rateLimiter';
 import { MockAIProvider } from './providers/aiMock';
 import { MockECourtsProvider } from './providers/govMock';
 
 export function createServer(): Express {
   const app = express();
 
-  app.use(helmet());
-  app.use(cors());
-  app.use(express.json());
+  // 1. Security Headers (Helmet)
+  app.use(
+    helmet({
+      contentSecurityPolicy: false, // Disabled for REST API compatibility
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    })
+  );
 
-  // Mount API routers
+  // 2. CORS Configuration
+  app.use(
+    cors({
+      origin: process.env.CORS_ORIGIN || '*',
+      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+    })
+  );
+
+  app.use(express.json({ limit: '5mb' }));
+
+  // 3. Rate Limiting Middleware
+  if (process.env.NODE_ENV !== 'test') {
+    app.use('/api/auth', authRateLimiter);
+    app.use('/api', apiRateLimiter);
+  }
+
+  // 4. Mount API Routers
   app.use('/api', healthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/cases', casesRouter);
@@ -37,7 +59,7 @@ export function createServer(): Express {
   app.use('/api/decision-support', decisionSupportRouter);
   app.use('/api/rag', ragRouter);
 
-  // Demo status routes for AI and Government mock providers
+  // 5. Demo Provider Status Routes
   app.get('/api/providers/ai-status', async (_req: Request, res: Response) => {
     const provider = new MockAIProvider();
     const result = await provider.generateDraft('Sample Health Check Prompt');
@@ -50,18 +72,22 @@ export function createServer(): Express {
     res.json({ success: true, provider: 'MockECourtsProvider', result });
   });
 
-  // Global Error Handler
+  // 6. Global Error Sanitizer (Suppresses stack traces in production)
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-    console.error('[API ERROR]', err);
+    const isProduction = process.env.APP_ENV === 'production' || process.env.NODE_ENV === 'production';
+
+    if (!isProduction) {
+      console.error('[SERVER ERROR]', err);
+    }
+
     res.status(500).json({
       success: false,
       error: {
         code: 'INTERNAL_SERVER_ERROR',
-        message: err.message || 'An unexpected server error occurred.',
+        message: isProduction ? 'An unexpected internal server error occurred.' : err.message || 'Server error',
       },
       meta: {
         timestamp: new Date().toISOString(),
-        environment: process.env.APP_ENV || 'development',
       },
     });
   });

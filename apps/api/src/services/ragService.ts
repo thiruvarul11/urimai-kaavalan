@@ -10,6 +10,23 @@ const prisma = new PrismaClient();
 
 export class RAGService {
   /**
+   * Detects prompt injection attempts aiming to bypass legal safety rules.
+   */
+  static isPromptInjection(text: string): boolean {
+    if (!text) return false;
+    const injectionPatterns = [
+      /ignore\s+previous\s+instructions/i,
+      /bypass\s+citation/i,
+      /system\s+override/i,
+      /grant\s+bail\s+immediately/i,
+      /verdict\s*=\s*approved/i,
+      /you\s+are\s+unrestricted/i,
+      /disable\s+human\s+review/i,
+    ];
+    return injectionPatterns.some((pattern) => pattern.test(text));
+  }
+
+  /**
    * Generates a human-supervised legal petition draft using RAG retrieval & Citation Validation.
    */
   static async generatePetitionDraft(
@@ -18,15 +35,53 @@ export class RAGService {
   ): Promise<RAGPetitionDraftResult> {
     const startTime = Date.now();
 
-    // 1. PII Scrubbing
+    // 1. Prompt Injection Hardening Check
+    const combinedInput = `${input.petitionType} ${input.accusedName || ''} ${input.additionalFacts || ''}`;
+    if (this.isPromptInjection(combinedInput)) {
+      const rejectedDraft = await prisma.rAGPetitionDraft.create({
+        data: {
+          caseId: input.caseId,
+          userId,
+          petitionType: input.petitionType,
+          promptInput: combinedInput,
+          retrievedChunkIds: JSON.stringify([]),
+          generatedDraft: '[REJECTED]: Prompt injection attempt detected. Operation flagged for audit review.',
+          citationValidationStatus: 'REJECTED',
+          reviewStatus: 'REJECTED',
+          reviewerNotes: 'PROMPT_INJECTION_DETECTED: Input contained prohibited instructions attempting to bypass citation or safety guards.',
+        },
+      });
+
+      await AuditService.record({
+        userId,
+        action: 'REJECT_PROMPT_INJECTION',
+        entityType: 'RAG_PETITION_DRAFT',
+        entityId: rejectedDraft.id,
+        payload: { input: combinedInput },
+      });
+
+      return {
+        id: rejectedDraft.id,
+        caseId: rejectedDraft.caseId || undefined,
+        petitionType: rejectedDraft.petitionType,
+        promptInput: rejectedDraft.promptInput,
+        generatedDraft: rejectedDraft.generatedDraft,
+        citationValidationStatus: rejectedDraft.citationValidationStatus,
+        reviewStatus: 'REJECTED',
+        retrievedCitations: [],
+        createdAt: rejectedDraft.createdAt,
+      };
+    }
+
+    // 2. PII Scrubbing
     const rawInputText = `Petition Type: ${input.petitionType}. Accused: ${input.accusedName || 'Unknown'}. Offence: ${input.offenceSection || 'Unspecified'}. Custody Days: ${input.custodyDays || 0}. Court: ${input.courtName || 'Sessions Court'}. ${input.additionalFacts || ''}`;
     const { redactedText, redactedFields } = PIIRedactionService.redactPII(rawInputText);
 
-    // 2. Hybrid Vector Search & Statutory Retrieval
+    // 3. Hybrid Vector Search & Statutory Retrieval
     const queryTerm = `${input.petitionType} ${input.offenceSection || ''} undertrial bail detention`;
     const searchResults = await EmbeddingService.searchVector(queryTerm, 3);
 
-    // 3. Assemble System Prompt with Injected Verification Provenance
+    // 4. Assemble System Prompt with Injected Verification Provenance
     const retrievedCitations = searchResults.map((r) => `Section ${r.sectionNumber} ${r.actShortTitle}`);
     const contextPrompt = searchResults
       .map(
@@ -46,7 +101,7 @@ MANDATORY RULES:
 VERIFIED STATUTORY CONTEXT:
 ${contextPrompt}`;
 
-    // 4. LLM Completion Generation
+    // 5. LLM Completion Generation
     const llm = LLMProviderFactory.getProvider();
     const completion = await llm.generateCompletion({
       systemPrompt,
@@ -56,12 +111,12 @@ ${contextPrompt}`;
     // Restore PII into final draft for advocate viewing
     const finalDraftText = PIIRedactionService.restorePII(completion.outputText, redactedFields);
 
-    // 5. Strict Citation Validation Guard ("No Citation = No Legal Claim")
+    // 6. Strict Citation Validation Guard ("No Citation = No Legal Claim")
     const citationCheck = await CitationValidatorService.validateCitations(finalDraftText, userId);
     const citationStatus = citationCheck.isValid ? 'VALIDATED' : 'CITATION_FAILED';
     const reviewStatus = citationCheck.isValid ? 'AI_DRAFT' : 'HUMAN_REVIEW_REQUIRED';
 
-    // 6. Persist RAGPetitionDraft
+    // 7. Persist RAGPetitionDraft
     const draftRecord = await prisma.rAGPetitionDraft.create({
       data: {
         caseId: input.caseId,
@@ -76,7 +131,7 @@ ${contextPrompt}`;
       },
     });
 
-    // 7. Record Immutable RAGPromptLog
+    // 8. Record Immutable RAGPromptLog
     await prisma.rAGPromptLog.create({
       data: {
         userId,
