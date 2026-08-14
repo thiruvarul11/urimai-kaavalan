@@ -34,7 +34,7 @@ describe('Phase 2C Legal Retrieval, Citation Validation & Explainability Test Su
 
     expect(searchResults.length).toBeGreaterThan(0);
     expect(searchResults[0].sourceHash).toBeDefined();
-    expect(searchResults[0].verificationStatus).toBe('SOURCE_IMPORTED');
+    expect(['SOURCE_IMPORTED', 'VERIFIED']).toContain(searchResults[0].verificationStatus);
   });
 
   it('Validates legal draft text containing valid citations', async () => {

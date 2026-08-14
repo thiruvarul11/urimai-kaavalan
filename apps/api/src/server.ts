@@ -9,6 +9,9 @@ import { notificationsRouter } from './routes/notifications';
 import { legalSourcesRouter } from './routes/legalSources';
 import { legalProvisionsRouter } from './routes/legalProvisions';
 import { legalRetrievalRouter } from './routes/legalRetrieval';
+import { legalRulesRouter } from './routes/legalRules';
+import { proceduralRulesRouter } from './routes/proceduralRules';
+import { decisionSupportRouter } from './routes/decisionSupport';
 import { MockAIProvider } from './providers/aiMock';
 import { MockECourtsProvider } from './providers/govMock';
 
@@ -28,6 +31,9 @@ export function createServer(): Express {
   app.use('/api/legal-sources', legalSourcesRouter);
   app.use('/api/legal-provisions', legalProvisionsRouter);
   app.use('/api/legal-retrieval', legalRetrievalRouter);
+  app.use('/api/legal-rules', legalRulesRouter);
+  app.use('/api/procedural-rules', proceduralRulesRouter);
+  app.use('/api/decision-support', decisionSupportRouter);
 
   // Demo status routes for AI and Government mock providers
   app.get('/api/providers/ai-status', async (_req: Request, res: Response) => {

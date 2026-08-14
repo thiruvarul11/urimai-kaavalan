@@ -2,13 +2,23 @@ import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import path from 'path';
 import { LegalSourceService } from '../apps/api/src/services/legalSourceService';
+import { LegalProvisionService } from '../apps/api/src/services/legalProvisionService';
+import { LegalRuleService } from '../apps/api/src/services/legalRuleService';
+import { ProceduralRuleService } from '../apps/api/src/services/proceduralRuleService';
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('Seed: Starting synthetic demo data seeding for Urimai Kavalan...');
 
-  // Clean existing tables safely
+  // Clean existing tables safely in reverse dependency order
+  await prisma.humanOverrideLog.deleteMany();
+  await prisma.decisionSupportRecord.deleteMany();
+  await prisma.proceduralRule.deleteMany();
+  await prisma.legalRuleVersion.deleteMany();
+  await prisma.legalRule.deleteMany();
+  await prisma.legalCitationValidation.deleteMany();
+  await prisma.humanLegalReview.deleteMany();
   await prisma.auditLog.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.documentVersion.deleteMany();
@@ -29,6 +39,8 @@ async function main() {
   await prisma.district.deleteMany();
   await prisma.userRole.deleteMany();
   await prisma.legalSourceVerification.deleteMany();
+  await prisma.legalProvision.deleteMany();
+  await prisma.legalChapter.deleteMany();
   await prisma.legalSource.deleteMany();
   await prisma.user.deleteMany();
 
@@ -239,13 +251,79 @@ async function main() {
     },
   });
 
-  // 5. Ingest Legal Corpus PDFs (Phase 2A)
+  // 5. Ingest Legal Corpus PDFs (Phase 2A & 2B)
   console.log('Seed: Scanning legal-corpus directory for official India Code PDFs...');
   const corpusDir = path.join(__dirname, '../legal-corpus');
   const sources = await LegalSourceService.scanCorpusDirectory(corpusDir, reviewerUser.id);
   console.log(`Seed: Ingested ${sources.length} legal sources with status SOURCE_IMPORTED.`);
 
-  // 6. Create Synthetic Prisoner Records
+  console.log('Seed: Extracting legal provisions page-by-page...');
+  await LegalProvisionService.ingestAllCorpusSources(reviewerUser.id);
+
+  // 6. Seed Statutory Legal Rules with Mandatory Provision Provenance (Phase 2D)
+  const bnss479 = await prisma.legalProvision.findFirst({
+    where: { sectionNumber: '479', actName: { contains: 'Nagarik' } },
+  });
+
+  if (bnss479) {
+    const rule = await LegalRuleService.createRule(
+      {
+        ruleCode: 'RULE-BNSS-479-UNDERTRIAL-BAIL',
+        title: 'Maximum Period for Undertrial Detention (Section 479 BNSS 2023)',
+        description: 'Where a person has undergone detention for up to 1/2 of maximum imprisonment for that offence, he shall be released by the Court on personal bond.',
+        sourceLegalProvisionId: bnss479.id,
+      },
+      reviewerUser.id
+    );
+
+    await LegalRuleService.updateRuleStatus({
+      ruleId: rule.id,
+      reviewerId: reviewerUser.id,
+      newStatus: 'VERIFIED',
+      notes: 'Verified against Section 479 of BNSS 2023 Gazette text.',
+    });
+  }
+
+  // 7. Seed Procedural Knowledge Rules (Phase 2D)
+  await ProceduralRuleService.createRule(
+    {
+      ruleCode: 'PROC-REMAND-14-DAY-LIMIT',
+      category: 'STATUTORY_REQUIREMENT',
+      title: 'Judicial Remand 14-Day Limit',
+      description: 'Judicial Magistrate remand orders cannot exceed 15 days at a time.',
+      sourceStatus: 'VERIFIED_SOURCE',
+      roleBoundary: 'POLICE',
+      deadlineDays: 14,
+    },
+    reviewerUser.id
+  );
+
+  await ProceduralRuleService.createRule(
+    {
+      ruleCode: 'PROC-CHARGESHEET-60-DAY-Milestone',
+      category: 'DEADLINE_WINDOW',
+      title: '60-Day Investigation Statutory Bail Window',
+      description: 'If investigation is not completed within 60 days for offences punishable under 10 years, accused acquires default bail right.',
+      sourceStatus: 'VERIFIED_SOURCE',
+      roleBoundary: 'ADVOCATE',
+      deadlineDays: 60,
+    },
+    reviewerUser.id
+  );
+
+  await ProceduralRuleService.createRule(
+    {
+      ruleCode: 'PROC-ECOURTS-GATEWAY-SYNC',
+      category: 'PROCEDURAL_STEP',
+      title: 'eCourts Live Integration Adapter',
+      description: 'eCourts API synchronization adapter for cause lists and court orders.',
+      sourceStatus: 'SOURCE_REQUIRED',
+      roleBoundary: 'COURT',
+    },
+    reviewerUser.id
+  );
+
+  // 8. Create Synthetic Prisoner Records
   const prisoner = await prisma.prisoner.create({
     data: {
       fullName: 'Murugan S. (Synthetic Demo Record)',
@@ -260,7 +338,7 @@ async function main() {
     },
   });
 
-  // 7. Create Synthetic Cases
+  // 9. Create Synthetic Cases
   const demoCase = await prisma.case.create({
     data: {
       caseNumber: 'Crl.OP/2026/1029',
@@ -275,7 +353,7 @@ async function main() {
     },
   });
 
-  // 8. Case Parties & Assignments
+  // 10. Case Parties & Assignments
   await prisma.caseParty.create({
     data: {
       caseId: demoCase.id,
@@ -305,7 +383,7 @@ async function main() {
     data: { caseId: demoCase.id, userId: plvUser.id, roleAssigned: 'PLV' },
   });
 
-  // 9. Case Events
+  // 11. Case Events
   await prisma.caseEvent.create({
     data: {
       caseId: demoCase.id,
@@ -315,17 +393,8 @@ async function main() {
       location: 'B-1 North Beach PS, Chennai',
     },
   });
-  await prisma.caseEvent.create({
-    data: {
-      caseId: demoCase.id,
-      eventType: 'ARREST',
-      description: 'Accused Murugan S. detained and produced before Judicial Magistrate.',
-      eventDate: new Date('2026-07-18T16:00:00Z'),
-      location: 'Chennai Magistrate Court',
-    },
-  });
 
-  // 10. Notifications
+  // 12. Notifications
   await prisma.notification.create({
     data: {
       userId: familyUser.id,
@@ -334,7 +403,7 @@ async function main() {
     },
   });
 
-  console.log('Seed: Synthetic demo data & Legal Source Registry successfully seeded!');
+  console.log('Seed: Synthetic demo data, Legal Rules & Procedural Knowledge successfully seeded!');
 }
 
 main()

@@ -38,6 +38,8 @@ model User {
   legalSourceVerifications  LegalSourceVerification[]
   legalReviews              HumanLegalReview[]
   citationValidations       LegalCitationValidation[]
+  evaluatedDecisionSupports DecisionSupportRecord[]
+  humanOverrides            HumanOverrideLog[]
 }
 
 model Role {
@@ -238,15 +240,16 @@ model Case {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  court         Court?             @relation(fields: [courtId], references: [id])
-  policeStation PoliceStation?     @relation(fields: [policeStationId], references: [id])
-  parties       CaseParty[]
-  familyMembers CaseFamilyMember[]
-  assignments   CaseAssignment[]
-  events        CaseEvent[]
-  documents     Document[]
-  humanReviews  HumanReview[]
-  legalReviews  HumanLegalReview[]
+  court            Court?                  @relation(fields: [courtId], references: [id])
+  policeStation    PoliceStation?          @relation(fields: [policeStationId], references: [id])
+  parties          CaseParty[]
+  familyMembers    CaseFamilyMember[]
+  assignments      CaseAssignment[]
+  events           CaseEvent[]
+  documents        Document[]
+  humanReviews     HumanReview[]
+  legalReviews     HumanLegalReview[]
+  decisionSupports DecisionSupportRecord[]
 }
 
 model CaseParty {
@@ -426,6 +429,7 @@ model LegalProvision {
 
   legalSource  LegalSource   @relation(fields: [legalSourceId], references: [id], onDelete: Cascade)
   legalChapter LegalChapter? @relation(fields: [legalChapterId], references: [id])
+  legalRules   LegalRule[]
 
   @@unique([legalSourceId, sectionNumber])
   @@index([sectionNumber])
@@ -464,16 +468,34 @@ model HumanLegalReview {
   case     Case? @relation(fields: [caseId], references: [id])
 }
 
-model LegalRule {
-  id              String   @id @default(uuid())
-  legalSourceId   String?
-  sectionNumber   String
-  title           String
-  isDeterministic Boolean  @default(true)
-  createdAt       DateTime @default(now())
+// ==========================================
+// LEGAL RULES & HUMAN-SUPERVISED DECISION SUPPORT (PHASE 2D)
+// ==========================================
 
-  legalSource LegalSource?       @relation(fields: [legalSourceId], references: [id])
-  versions    LegalRuleVersion[]
+model LegalRule {
+  id                     String    @id @default(uuid())
+  ruleCode               String    @unique
+  title                  String
+  description            String
+  jurisdiction           String    @default("India / Central")
+  sourceLegalProvisionId String
+  legalSourceId          String?
+  actShortTitle          String
+  sectionNumber          String
+  sourceHash             String
+  status                 String    @default("DRAFT") // DRAFT, SOURCE_VALIDATED, HUMAN_REVIEW_REQUIRED, VERIFIED, SUPERSEDED, RETIRED
+  isDeterministic        Boolean   @default(true)
+  effectiveFrom          DateTime  @default(now())
+  effectiveTo            DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  sourceLegalProvision LegalProvision     @relation(fields: [sourceLegalProvisionId], references: [id], onDelete: Cascade)
+  legalSource          LegalSource?        @relation(fields: [legalSourceId], references: [id])
+  versions             LegalRuleVersion[]
+
+  @@index([ruleCode])
+  @@index([status])
 }
 
 model LegalRuleVersion {
@@ -485,6 +507,56 @@ model LegalRuleVersion {
   createdAt     DateTime @default(now())
 
   rule LegalRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+}
+
+model ProceduralRule {
+  id           String   @id @default(uuid())
+  ruleCode     String   @unique
+  category     String   // STATUTORY_REQUIREMENT, PROCEDURAL_STEP, DOCUMENT_REQUIREMENT, ROLE_RESPONSIBILITY, DEADLINE_WINDOW, HUMAN_DECISION_POINT
+  title        String
+  description  String
+  sourceStatus String   @default("VERIFIED_SOURCE") // VERIFIED_SOURCE, SOURCE_REQUIRED
+  roleBoundary String   @default("ADVOCATE") // FAMILY, ADVOCATE, DLSA, POLICE, PRISON, COURT, JUDICIAL, LEGAL_REVIEWER
+  deadlineDays Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model DecisionSupportRecord {
+  id                       String   @id @default(uuid())
+  caseId                   String?
+  requestType              String   // e.g. UNDER_TRIAL_BAIL_CHECK
+  factualInputs            String   // JSON object
+  verifiedLegalSources     String   // JSON array of provisions
+  applicableRules          String   // JSON array of LegalRules
+  missingInformation       String   // JSON array of missing fields
+  proceduralWarnings       String   // JSON array of warnings
+  humanReviewRequired      Boolean  @default(true)
+  recommendationStatus     String   @default("REVIEW REQUIRED") // Always "REVIEW REQUIRED"
+  generatedExplanation     String
+  citationValidationStatus String   @default("VALIDATED")
+  reviewerId               String?
+  reviewerDecision         String?
+  overrideReason           String?
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  case           Case?              @relation(fields: [caseId], references: [id])
+  reviewer       User?              @relation(fields: [reviewerId], references: [id])
+  humanOverrides HumanOverrideLog[]
+}
+
+model HumanOverrideLog {
+  id                      String   @id @default(uuid())
+  decisionSupportRecordId String
+  reviewerId              String
+  action                  String   // ACCEPT, REJECT, MODIFY, REQUEST_MORE_INFO, ESCALATE
+  originalOutput          String
+  reviewerNotes           String
+  createdAt               DateTime @default(now())
+
+  decisionSupport DecisionSupportRecord @relation(fields: [decisionSupportRecordId], references: [id], onDelete: Cascade)
+  reviewer        User                  @relation(fields: [reviewerId], references: [id])
 }
 
 model AISource {
