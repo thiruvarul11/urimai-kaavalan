@@ -12,6 +12,7 @@ import { legalRetrievalRouter } from './routes/legalRetrieval';
 import { legalRulesRouter } from './routes/legalRules';
 import { proceduralRulesRouter } from './routes/proceduralRules';
 import { decisionSupportRouter } from './routes/decisionSupport';
+import { ragRouter } from './routes/rag';
 import { MockAIProvider } from './providers/aiMock';
 import { MockECourtsProvider } from './providers/govMock';
 
@@ -34,6 +35,7 @@ export function createServer(): Express {
   app.use('/api/legal-rules', legalRulesRouter);
   app.use('/api/procedural-rules', proceduralRulesRouter);
   app.use('/api/decision-support', decisionSupportRouter);
+  app.use('/api/rag', ragRouter);
 
   // Demo status routes for AI and Government mock providers
   app.get('/api/providers/ai-status', async (_req: Request, res: Response) => {

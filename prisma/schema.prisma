@@ -40,6 +40,8 @@ model User {
   citationValidations       LegalCitationValidation[]
   evaluatedDecisionSupports DecisionSupportRecord[]
   humanOverrides            HumanOverrideLog[]
+  ragPetitionDrafts         RAGPetitionDraft[]
+  ragPromptLogs             RAGPromptLog[]
 }
 
 model Role {
@@ -250,6 +252,7 @@ model Case {
   humanReviews     HumanReview[]
   legalReviews     HumanLegalReview[]
   decisionSupports DecisionSupportRecord[]
+  ragPetitionDrafts RAGPetitionDraft[]
 }
 
 model CaseParty {
@@ -427,9 +430,10 @@ model LegalProvision {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  legalSource  LegalSource   @relation(fields: [legalSourceId], references: [id], onDelete: Cascade)
-  legalChapter LegalChapter? @relation(fields: [legalChapterId], references: [id])
-  legalRules   LegalRule[]
+  legalSource     LegalSource           @relation(fields: [legalSourceId], references: [id], onDelete: Cascade)
+  legalChapter    LegalChapter?          @relation(fields: [legalChapterId], references: [id])
+  legalRules      LegalRule[]
+  embeddingChunks LegalEmbeddingChunk[]
 
   @@unique([legalSourceId, sectionNumber])
   @@index([sectionNumber])
@@ -458,7 +462,7 @@ model HumanLegalReview {
   reviewerId    String
   caseId        String?
   draftText     String
-  reviewStatus  String    @default("AI_DRAFT") // AI_DRAFT, SOURCE_VALIDATED, HUMAN_REVIEW_REQUIRED, HUMAN_REVIEWED, REJECTED
+  reviewStatus  String    @default("AI_DRAFT")
   reviewerNotes String?
   reviewedAt    DateTime?
   createdAt     DateTime  @default(now())
@@ -483,7 +487,7 @@ model LegalRule {
   actShortTitle          String
   sectionNumber          String
   sourceHash             String
-  status                 String    @default("DRAFT") // DRAFT, SOURCE_VALIDATED, HUMAN_REVIEW_REQUIRED, VERIFIED, SUPERSEDED, RETIRED
+  status                 String    @default("DRAFT")
   isDeterministic        Boolean   @default(true)
   effectiveFrom          DateTime  @default(now())
   effectiveTo            DateTime?
@@ -512,11 +516,11 @@ model LegalRuleVersion {
 model ProceduralRule {
   id           String   @id @default(uuid())
   ruleCode     String   @unique
-  category     String   // STATUTORY_REQUIREMENT, PROCEDURAL_STEP, DOCUMENT_REQUIREMENT, ROLE_RESPONSIBILITY, DEADLINE_WINDOW, HUMAN_DECISION_POINT
+  category     String
   title        String
   description  String
-  sourceStatus String   @default("VERIFIED_SOURCE") // VERIFIED_SOURCE, SOURCE_REQUIRED
-  roleBoundary String   @default("ADVOCATE") // FAMILY, ADVOCATE, DLSA, POLICE, PRISON, COURT, JUDICIAL, LEGAL_REVIEWER
+  sourceStatus String   @default("VERIFIED_SOURCE")
+  roleBoundary String   @default("ADVOCATE")
   deadlineDays Int?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -525,14 +529,14 @@ model ProceduralRule {
 model DecisionSupportRecord {
   id                       String   @id @default(uuid())
   caseId                   String?
-  requestType              String   // e.g. UNDER_TRIAL_BAIL_CHECK
-  factualInputs            String   // JSON object
-  verifiedLegalSources     String   // JSON array of provisions
-  applicableRules          String   // JSON array of LegalRules
-  missingInformation       String   // JSON array of missing fields
-  proceduralWarnings       String   // JSON array of warnings
+  requestType              String
+  factualInputs            String
+  verifiedLegalSources     String
+  applicableRules          String
+  missingInformation       String
+  proceduralWarnings       String
   humanReviewRequired      Boolean  @default(true)
-  recommendationStatus     String   @default("REVIEW REQUIRED") // Always "REVIEW REQUIRED"
+  recommendationStatus     String   @default("REVIEW REQUIRED")
   generatedExplanation     String
   citationValidationStatus String   @default("VALIDATED")
   reviewerId               String?
@@ -550,13 +554,65 @@ model HumanOverrideLog {
   id                      String   @id @default(uuid())
   decisionSupportRecordId String
   reviewerId              String
-  action                  String   // ACCEPT, REJECT, MODIFY, REQUEST_MORE_INFO, ESCALATE
+  action                  String
   originalOutput          String
   reviewerNotes           String
   createdAt               DateTime @default(now())
 
   decisionSupport DecisionSupportRecord @relation(fields: [decisionSupportRecordId], references: [id], onDelete: Cascade)
   reviewer        User                  @relation(fields: [reviewerId], references: [id])
+}
+
+// ==========================================
+// RAG LEGAL AI ENGINE & VECTOR EMBEDDINGS (PHASE 3)
+// ==========================================
+
+model LegalEmbeddingChunk {
+  id               String   @id @default(uuid())
+  legalProvisionId String
+  chunkIndex       Int
+  chunkText        String
+  embeddingJson    String   // Float array JSON string (e.g. vector embedding)
+  sourceHash       String
+  createdAt        DateTime @default(now())
+
+  legalProvision LegalProvision @relation(fields: [legalProvisionId], references: [id], onDelete: Cascade)
+
+  @@index([legalProvisionId])
+}
+
+model RAGPetitionDraft {
+  id                       String    @id @default(uuid())
+  caseId                   String?
+  userId                   String
+  petitionType             String    // e.g. SECTION_479_BNSS_BAIL_PETITION
+  promptInput              String
+  retrievedChunkIds        String    // JSON array of chunk IDs
+  generatedDraft           String    // Verbatim text with verified citations
+  citationValidationStatus String    // VALIDATED / REJECTED
+  reviewStatus             String    @default("AI_DRAFT") // AI_DRAFT, HUMAN_REVIEW_REQUIRED, HUMAN_REVIEWED, REJECTED
+  reviewerNotes            String?
+  reviewedAt               DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  user User  @relation(fields: [userId], references: [id])
+  case Case? @relation(fields: [caseId], references: [id])
+}
+
+model RAGPromptLog {
+  id                 String   @id @default(uuid())
+  userId             String
+  providerName       String   // Ollama / Local / OpenAI / Gemini
+  modelName          String
+  systemPrompt       String
+  userPrompt         String   // Scrubbed PII prompt
+  retrievedCitations String   // JSON array of verified citations
+  outputTokenCount   Int?
+  latencyMs          Int
+  createdAt          DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
 }
 
 model AISource {
