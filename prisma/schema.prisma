@@ -342,8 +342,9 @@ model LegalSource {
   jurisdiction       String   @default("India / Central")
   fileSizeBytes      Int
   sha256Hash         String   @unique
-  sourceType         String   @default("STATUTE_ACT") // STATUTE_ACT, AMENDMENT, GAZETTE, JUDGMENT
-  verificationStatus String   @default("SOURCE_IMPORTED") // SOURCE_IMPORTED, PENDING_REVIEW, VERIFIED, SUPERSEDED, REJECTED
+  sourceType         String   @default("STATUTE_ACT")
+  verificationStatus String   @default("SOURCE_IMPORTED")
+  ingestionStatus    String   @default("NOT_PROCESSED") // NOT_PROCESSED, PROCESSING, PROCESSED, FAILED, REQUIRES_OCR
   supersededById     String?
   amendmentNotes     String?
   commencementDate   DateTime?
@@ -356,6 +357,8 @@ model LegalSource {
   rules         LegalRule[]
   aiSources     AISource[]
   verifications LegalSourceVerification[]
+  chapters      LegalChapter[]
+  provisions    LegalProvision[]
 
   supersededBy LegalSource?  @relation("SourceSupersession", fields: [supersededById], references: [id])
   supersedes   LegalSource[] @relation("SourceSupersession")
@@ -375,6 +378,55 @@ model LegalSourceVerification {
 
   legalSource LegalSource @relation(fields: [legalSourceId], references: [id], onDelete: Cascade)
   reviewer    User        @relation(fields: [reviewerId], references: [id])
+}
+
+// ==========================================
+// LEGAL KNOWLEDGE PROVISIONS (PHASE 2B)
+// ==========================================
+
+model LegalChapter {
+  id            String   @id @default(uuid())
+  legalSourceId String
+  actShortTitle String
+  chapterNumber String
+  chapterTitle  String
+  startPage     Int?
+  endPage       Int?
+  createdAt     DateTime @default(now())
+
+  legalSource LegalSource      @relation(fields: [legalSourceId], references: [id], onDelete: Cascade)
+  provisions  LegalProvision[]
+
+  @@unique([legalSourceId, chapterNumber])
+}
+
+model LegalProvision {
+  id              String    @id @default(uuid())
+  legalSourceId   String
+  legalChapterId  String?
+  actName         String
+  actNumber       String?
+  year            Int
+  chapterNumber   String?
+  chapterTitle    String?
+  sectionNumber   String
+  sectionTitle    String
+  subsection      String?
+  clause          String?
+  provisionText   String    // Verbatim exact unparaphrased statutory text
+  pageNumber      Int
+  sourceHash      String    // Parent PDF SHA-256 hash
+  ingestionStatus String    @default("PROCESSED") // PROCESSED, REQUIRES_OCR, FAILED
+  effectiveFrom   DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  legalSource  LegalSource   @relation(fields: [legalSourceId], references: [id], onDelete: Cascade)
+  legalChapter LegalChapter? @relation(fields: [legalChapterId], references: [id])
+
+  @@unique([legalSourceId, sectionNumber])
+  @@index([sectionNumber])
+  @@index([actName])
 }
 
 model LegalRule {
