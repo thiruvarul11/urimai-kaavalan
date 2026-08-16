@@ -13,6 +13,12 @@ import { legalRulesRouter } from './routes/legalRules';
 import { proceduralRulesRouter } from './routes/proceduralRules';
 import { decisionSupportRouter } from './routes/decisionSupport';
 import { ragRouter } from './routes/rag';
+import { triageRouter } from './routes/triage';
+import { matchingRouter } from './routes/matching';
+import { ocrRouter } from './routes/ocr';
+import { voiceRouter } from './routes/voice';
+import { adminRouter } from './routes/admin';
+import { mlRouter } from './routes/ml';
 import { apiRateLimiter, authRateLimiter } from './middleware/rateLimiter';
 import { MockAIProvider } from './providers/aiMock';
 import { MockECourtsProvider } from './providers/govMock';
@@ -58,6 +64,12 @@ export function createServer(): Express {
   app.use('/api/procedural-rules', proceduralRulesRouter);
   app.use('/api/decision-support', decisionSupportRouter);
   app.use('/api/rag', ragRouter);
+  app.use('/api/triage', triageRouter);
+  app.use('/api/matching', matchingRouter);
+  app.use('/api/ocr', ocrRouter);
+  app.use('/api/voice', voiceRouter);
+  app.use('/api/admin', adminRouter);
+  app.use('/api/ml', mlRouter);
 
   // 5. Demo Provider Status Routes
   app.get('/api/providers/ai-status', async (_req: Request, res: Response) => {

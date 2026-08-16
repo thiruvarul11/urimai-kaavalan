@@ -1,7 +1,8 @@
 // Urimai Kavalan Local Development Schema (SQLite)
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
 }
 
 datasource db {
@@ -42,6 +43,9 @@ model User {
   humanOverrides            HumanOverrideLog[]
   ragPetitionDrafts         RAGPetitionDraft[]
   ragPromptLogs             RAGPromptLog[]
+  bailAssessments           EvaluatedBailAssessment[]
+  notificationLogs          NotificationLog[]
+  offlineIntakeDrafts       OfflineIntakeDraft[]
 }
 
 model Role {
@@ -185,9 +189,13 @@ model Lawyer {
   id             String   @id @default(uuid())
   userId         String   @unique
   dlsaId         String?
+  district       String?
+  languagesSpoken String?  @default("English, Tamil")
   barCouncilNo   String   @unique
   specialization String?
   isPanelLawyer  Boolean  @default(false)
+  currentWorkload Int      @default(0)
+  isAvailable    Boolean  @default(true)
   createdAt      DateTime @default(now())
 
   user User  @relation(fields: [userId], references: [id])
@@ -198,8 +206,12 @@ model PLV {
   id           String   @id @default(uuid())
   userId       String   @unique
   dlsaId       String?
+  district     String?
+  languagesSpoken String? @default("English, Tamil")
   badgeNumber  String   @unique
   assignedArea String?
+  currentWorkload Int    @default(0)
+  isAvailable  Boolean  @default(true)
   createdAt    DateTime @default(now())
 
   user User  @relation(fields: [userId], references: [id])
@@ -239,6 +251,11 @@ model Case {
   arrestDate         DateTime?
   chargesheetDueDate DateTime?
   isBailable         Boolean   @default(true)
+  priorityLevel      String    @default("MEDIUM") // CRITICAL, HIGH, MEDIUM, LOW
+  triageScore        Int       @default(50)
+  triageReasons      String?
+  custodyDurationDays Int      @default(0)
+  chargesheetFiled   Boolean   @default(false)
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -253,6 +270,7 @@ model Case {
   legalReviews     HumanLegalReview[]
   decisionSupports DecisionSupportRecord[]
   ragPetitionDrafts RAGPetitionDraft[]
+  bailAssessments  EvaluatedBailAssessment[]
 }
 
 model CaseParty {
@@ -318,6 +336,7 @@ model Document {
 
   case     Case              @relation(fields: [caseId], references: [id], onDelete: Cascade)
   versions DocumentVersion[]
+  ocrResults DocumentOCRResult[]
 }
 
 model DocumentVersion {
@@ -690,3 +709,78 @@ model IntegrationLog {
   environment   String   @default("demo")
   createdAt     DateTime @default(now())
 }
+
+// ==========================================
+// PHASE 11 EXTENSIONS
+// ==========================================
+
+model EvaluatedBailAssessment {
+  id                        String   @id @default(uuid())
+  caseId                    String
+  eligibilityStatus         String   // ELIGIBLE, POTENTIALLY_ELIGIBLE, NOT_CURRENTLY_FLAGGED, REQUIRES_HUMAN_REVIEW
+  confidenceBand            String   // HIGH, MEDIUM, LOW
+  confidenceScore           Float    @default(0.85)
+  statutoryRef              String   @default("BNSS Section 479")
+  custodyDaysServed         Int      @default(0)
+  sentenceThreshold         Float    @default(0.5)
+  chargesheetDeadlineStatus String   @default("WITHIN_DEADLINE")
+  reasonsJson               String   // JSON string of explainable factors
+  recommendedAction         String
+  humanReviewStatus         String   @default("PENDING_REVIEW") // PENDING_REVIEW, APPROVED, MODIFIED, REJECTED
+  reviewerId                String?
+  reviewerNotes             String?
+  overrideReason            String?
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  case     Case  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  reviewer User? @relation(fields: [reviewerId], references: [id])
+}
+
+model DocumentOCRResult {
+  id              String   @id @default(uuid())
+  documentId      String
+  ocrStatus       String   @default("COMPLETED")
+  extractedFields String   // JSON string of key-value pairs
+  confidenceScore Float    @default(0.92)
+  userConfirmed   Boolean  @default(false)
+  summary         String?
+  createdAt       DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+}
+
+model NotificationLog {
+  id             String   @id @default(uuid())
+  userId         String
+  channel        String   // PUSH, SMS, WHATSAPP, IVR
+  recipient      String
+  message        String
+  status         String   @default("SENT") // SENT, DELIVERED, FAILED
+  providerName   String   @default("MOCK_PROVIDER")
+  sentAt         DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model OfflineIntakeDraft {
+  id          String   @id @default(uuid())
+  tempCaseId  String   @unique
+  userId      String
+  payloadJson String
+  syncStatus  String   @default("PENDING_SYNC") // PENDING_SYNC, SYNCED, CONFLICT
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UTMCExportReport {
+  id          String   @id @default(uuid())
+  reportTitle String
+  district    String
+  caseCount   Int
+  generatedBy String
+  payloadJson String
+  createdAt   DateTime @default(now())
+}
+

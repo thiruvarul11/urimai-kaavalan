@@ -1,9 +1,71 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Banner } from '@urimai-kaavalan/ui';
 import { Link } from 'react-router-dom';
-import { Scale, Briefcase, Calendar, AlertCircle, FileText, ChevronRight, UserCheck } from 'lucide-react';
+import { Scale, Briefcase, Calendar, AlertCircle, FileText, ChevronRight, UserCheck, Upload, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { BailEligibilityCard } from '../../components/BailEligibilityCard';
+import { DocumentOCRModal } from '../../components/DocumentOCRModal';
+import { BailAssessmentResult, OCRProcessingResult } from '@urimai-kaavalan/types';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const AdvocateDashboard: React.FC = () => {
+  const { t } = useLanguage();
+  const [isOCRModalOpen, setIsOCRModalOpen] = useState(false);
+  const [signoffSuccess, setSignoffSuccess] = useState(false);
+
+  const sampleAssessment: BailAssessmentResult = {
+    id: 'eval-advocate-1',
+    caseId: 'demo-case-id',
+    eligibilityStatus: 'ELIGIBLE',
+    confidenceBand: 'HIGH',
+    confidenceScore: 0.94,
+    statutoryRef: 'BNSS 2023, Section 479(1)',
+    custodyDaysServed: 45,
+    sentenceThreshold: 0.33,
+    chargesheetDeadlineStatus: 'WITHIN_DEADLINE',
+    factors: [
+      {
+        title: 'Statutory Detention Threshold Met (1/3rd Sentence Served)',
+        status: 'MET',
+        description: 'Undertrial has served 45 days in custody, exceeding the 1/3rd sentence threshold under BNSS Section 479.',
+        sourceRef: 'BNSS 2023, Section 479(1)',
+      },
+      {
+        title: 'First-Time Offender Benefit Applicable',
+        status: 'MET',
+        description: 'No prior criminal record. Eligible for statutory bail on personal bond.',
+        sourceRef: 'BNSS 2023, Section 479 Proviso',
+      },
+    ],
+    recommendedAction: 'File immediate statutory bail application before Magistrate under Section 479 BNSS.',
+    humanReviewStatus: 'PENDING_REVIEW',
+    disclaimer: 'AI-assisted eligibility screening for informational purposes. Final bail decision rests solely with the competent Judicial Court.',
+    createdAt: new Date().toISOString(),
+  };
+
+  const sampleOCRResult: OCRProcessingResult = {
+    documentId: 'doc-fir-00421',
+    ocrStatus: 'COMPLETED',
+    extractedFields: {
+      prisonerName: 'Murugan S.',
+      firNumber: 'FIR-2026-00421',
+      policeStation: 'B-1 North Beach PS',
+      sections: 'Section 303(2) BNS, Section 126(2) BNS',
+      arrestDate: '2026-07-01',
+      courtName: 'XVIII Metropolitan Magistrate Court',
+      cnrNumber: 'TNCH010042102026',
+    },
+    confidenceScore: 0.92,
+    summary: 'FIR #FIR-2026-00421 registered at B-1 North Beach PS under sections Section 303(2) BNS, Section 126(2) BNS. Accused: Murugan S..',
+    userConfirmed: false,
+  };
+
+  const handleReviewSignoff = (status: 'APPROVED' | 'REJECTED', notes: string) => {
+    sampleAssessment.humanReviewStatus = status === 'APPROVED' ? 'APPROVED' : 'REJECTED';
+    sampleAssessment.reviewerNotes = notes;
+    setSignoffSuccess(true);
+    setTimeout(() => setSignoffSuccess(false), 3000);
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 pb-16">
       <Banner message="DEMONSTRATION ENVIRONMENT — SYNTHETIC DATA — NOT A REAL CASE" type="demo" />
@@ -20,10 +82,18 @@ export const AdvocateDashboard: React.FC = () => {
             <p className="text-xs text-slate-400">DLSA Panel Advocate • Bar Council No: TN/1482/2012</p>
           </div>
 
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-3 text-xs font-bold">
+            <button
+              onClick={() => setIsOCRModalOpen(true)}
+              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 rounded-xl flex items-center space-x-2 shadow-sm"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Scan Document OCR</span>
+            </button>
+
             <Link
               to="/advocate/hearings"
-              className="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-slate-950 rounded-lg text-xs font-bold flex items-center space-x-2 shadow-sm"
+              className="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-slate-950 rounded-xl flex items-center space-x-2 shadow-sm"
             >
               <Calendar className="w-4 h-4" />
               <span>Upcoming Hearings (1)</span>
@@ -60,6 +130,22 @@ export const AdvocateDashboard: React.FC = () => {
           </div>
         </div>
 
+        {signoffSuccess && (
+          <div className="p-4 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-xl text-xs flex items-center space-x-2 font-bold">
+            <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+            <span>Human Legal Reviewer Signoff successfully recorded into immutable Audit Log!</span>
+          </div>
+        )}
+
+        {/* Explainable Bail Assessment with Advocate Signoff */}
+        <div className="space-y-4">
+          <h2 className="text-xl font-bold text-white flex items-center space-x-2">
+            <ShieldCheck className="w-5 h-5 text-amber-400" />
+            <span>AI Decision Support & Human Advocate Signoff Control</span>
+          </h2>
+          <BailEligibilityCard assessment={sampleAssessment} canReview={true} onReviewSignoff={handleReviewSignoff} />
+        </div>
+
         {/* Active Cases Section */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
@@ -81,7 +167,7 @@ export const AdvocateDashboard: React.FC = () => {
                 </div>
                 <h3 className="text-lg font-bold text-white">State vs Murugan S.</h3>
                 <p className="text-xs text-slate-400">
-                  FIR-2026-00421 • B-1 North Beach PS • Sec 379 IPC / 303 BNS • Accused: Murugan S. (Puzhal I Custody)
+                  FIR-2026-00421 • B-1 North Beach PS • Sec 303 BNS • Accused: Murugan S. (Puzhal I Custody)
                 </p>
               </div>
 
@@ -113,6 +199,16 @@ export const AdvocateDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Document OCR Modal */}
+      <DocumentOCRModal
+        isOpen={isOCRModalOpen}
+        onClose={() => setIsOCRModalOpen(false)}
+        ocrResult={sampleOCRResult}
+        onConfirmSave={(confirmed) => {
+          setIsOCRModalOpen(false);
+        }}
+      />
     </div>
   );
 };

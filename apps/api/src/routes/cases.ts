@@ -119,3 +119,85 @@ casesRouter.post(
     }
   }
 );
+
+// Get latest bail eligibility assessment
+casesRouter.get('/:id/eligibility', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const caseId = req.params.id;
+    const { BailEligibilityService } = await import('../services/bailEligibilityService');
+    
+    let assessment = await BailEligibilityService.getLatestAssessment(caseId);
+    if (!assessment) {
+      // Evaluate on-the-fly if not evaluated yet
+      assessment = await BailEligibilityService.evaluateCase({ caseId });
+    }
+
+    return res.status(200).json({ success: true, data: assessment });
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'Unknown error';
+    return res.status(500).json({ success: false, error: { code: 'SERVER_ERROR', message: errorMsg } });
+  }
+});
+
+// Run fresh bail eligibility assessment
+casesRouter.post('/:id/eligibility/evaluate', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const caseId = req.params.id;
+    const { isFirstTimeOffender, maxSentenceYears, custodyDaysServed, chargesheetFiled, isBailable } = req.body;
+    const { BailEligibilityService } = await import('../services/bailEligibilityService');
+
+    const assessment = await BailEligibilityService.evaluateCase({
+      caseId,
+      isFirstTimeOffender,
+      maxSentenceYears,
+      custodyDaysServed,
+      chargesheetFiled,
+      isBailable,
+    });
+
+    await AuditService.record({
+      userId: req.user!.userId,
+      action: 'EVALUATE_BAIL_ELIGIBILITY',
+      entityType: 'BAIL_ASSESSMENT',
+      entityId: assessment.id,
+      ipAddress: req.ip,
+    });
+
+    return res.status(200).json({ success: true, data: assessment });
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'Unknown error';
+    return res.status(500).json({ success: false, error: { code: 'SERVER_ERROR', message: errorMsg } });
+  }
+});
+
+// Human legal reviewer signoff / override
+casesRouter.post('/:id/eligibility/review', authenticateToken, requireRole(['ADVOCATE', 'DLSA', 'LEGAL_REVIEWER', 'ADMIN']), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { assessmentId, reviewStatus, notes, overrideReason } = req.body;
+    const reviewerId = req.user!.userId;
+    const { BailEligibilityService } = await import('../services/bailEligibilityService');
+
+    const result = await BailEligibilityService.updateHumanReview(
+      assessmentId,
+      reviewerId,
+      reviewStatus,
+      notes,
+      overrideReason
+    );
+
+    await AuditService.record({
+      userId: reviewerId,
+      action: 'HUMAN_REVIEW_BAIL_ASSESSMENT',
+      entityType: 'HUMAN_REVIEW',
+      entityId: assessmentId,
+      payload: { reviewStatus, notes, overrideReason },
+      ipAddress: req.ip,
+    });
+
+    return res.status(200).json({ success: true, data: result });
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'Unknown error';
+    return res.status(500).json({ success: false, error: { code: 'SERVER_ERROR', message: errorMsg } });
+  }
+});
+

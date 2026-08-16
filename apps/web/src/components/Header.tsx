@@ -2,10 +2,13 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Scale, Menu, X, ShieldAlert, LogIn, Search, BookOpen, HelpCircle, LogOut, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
+import { LanguageSelector } from './LanguageSelector';
 
 export const Header: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { user, logout, isAuthenticated } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const handleNavClick = (sectionId: string) => {
@@ -39,8 +42,11 @@ export const Header: React.FC = () => {
         return '/court/dashboard';
       case 'JUDICIAL_RESEARCH':
         return '/research/dashboard';
-      case 'ADMIN':
+      case 'NGO':
+        return '/ngo/dashboard';
       case 'LEGAL_REVIEWER':
+        return '/reviewer/dashboard';
+      case 'ADMIN':
         return '/admin/dashboard';
       default:
         return '/family/dashboard';
@@ -62,7 +68,7 @@ export const Header: React.FC = () => {
                   URIMAI KAVALAN
                 </span>
                 <span className="px-2 py-0.5 text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded">
-                  PILOT READY
+                  {t('nav.pilotReady')}
                 </span>
               </div>
               <p className="text-xs text-slate-400 font-medium font-tamil">
@@ -77,40 +83,42 @@ export const Header: React.FC = () => {
               onClick={() => handleNavClick('#home')}
               className="text-amber-400 hover:text-amber-300 transition-colors flex items-center space-x-1.5"
             >
-              <span>Home</span>
+              <span>{t('nav.home')}</span>
             </button>
             <button
               onClick={() => handleNavClick('#how-it-works')}
               className="text-slate-300 hover:text-white transition-colors flex items-center space-x-1.5"
             >
               <HelpCircle className="w-4 h-4 text-slate-400" />
-              <span>How It Works</span>
+              <span>{t('nav.howItWorks')}</span>
             </button>
             <button
               onClick={() => handleNavClick('#know-rights')}
               className="text-slate-300 hover:text-white transition-colors flex items-center space-x-1.5"
             >
               <BookOpen className="w-4 h-4 text-slate-400" />
-              <span>Know Your Rights</span>
+              <span>{t('nav.knowRights')}</span>
             </button>
             <button
               onClick={() => handleNavClick('#legal-aid')}
               className="text-slate-300 hover:text-white transition-colors flex items-center space-x-1.5"
             >
               <ShieldAlert className="w-4 h-4 text-slate-400" />
-              <span>Legal Aid</span>
+              <span>{t('nav.legalAid')}</span>
             </button>
             <button
               onClick={() => handleNavClick('#search-case')}
               className="text-slate-300 hover:text-white transition-colors flex items-center space-x-1.5"
             >
               <Search className="w-4 h-4 text-slate-400" />
-              <span>Search Case</span>
+              <span>{t('nav.searchCase')}</span>
             </button>
           </nav>
 
-          {/* Action Button */}
+          {/* Action Button & Language Switcher */}
           <div className="hidden md:flex items-center space-x-4">
+            <LanguageSelector />
+
             {isAuthenticated && user ? (
               <div className="flex items-center space-x-3">
                 <Link
@@ -123,7 +131,7 @@ export const Header: React.FC = () => {
                 <button
                   onClick={logout}
                   className="p-2 text-slate-400 hover:text-red-400 transition-colors rounded-lg hover:bg-slate-800"
-                  title="Sign Out"
+                  title={t('nav.logout')}
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -134,7 +142,7 @@ export const Header: React.FC = () => {
                 className="px-4 py-2 text-sm font-semibold bg-amber-600 hover:bg-amber-500 text-slate-950 rounded-lg transition-colors flex items-center space-x-2 shadow-sm"
               >
                 <LogIn className="w-4 h-4" />
-                <span>Institutional Login</span>
+                <span>{t('nav.login')}</span>
               </button>
             )}
           </div>

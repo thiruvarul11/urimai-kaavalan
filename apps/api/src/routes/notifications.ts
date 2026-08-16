@@ -23,3 +23,35 @@ notificationsRouter.patch('/:id/read', authenticateToken, async (req: Authentica
     return res.status(500).json({ success: false, error: { code: 'SERVER_ERROR', message: errorMsg } });
   }
 });
+
+notificationsRouter.post('/multi-channel', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { channels, recipientPhone, title, message } = req.body;
+    const { MultiChannelNotificationService } = await import('../services/multiChannelNotificationService');
+
+    const logs = await MultiChannelNotificationService.sendNotification({
+      userId: req.user!.userId,
+      channels: channels || ['PUSH', 'SMS'],
+      recipientPhone: recipientPhone || '+91 98765 43210',
+      title,
+      message,
+    });
+
+    return res.status(200).json({ success: true, data: logs });
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'Unknown error';
+    return res.status(500).json({ success: false, error: { code: 'SERVER_ERROR', message: errorMsg } });
+  }
+});
+
+notificationsRouter.get('/logs', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { MultiChannelNotificationService } = await import('../services/multiChannelNotificationService');
+    const logs = await MultiChannelNotificationService.getUserNotificationLogs(req.user!.userId);
+    return res.status(200).json({ success: true, data: logs });
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'Unknown error';
+    return res.status(500).json({ success: false, error: { code: 'SERVER_ERROR', message: errorMsg } });
+  }
+});
+

@@ -5,11 +5,11 @@ import { createServer } from './server';
 describe('API Foundation Tests', () => {
   const app = createServer();
 
-  it('GET /api/health returns 200 with status ok', async () => {
+  it('GET /api/health returns 200 with status UP', async () => {
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
-    expect(res.body).toHaveProperty('status', 'ok');
-    expect(res.body).toHaveProperty('service', 'urimai-kavalan-api');
+    expect(res.body).toHaveProperty('status', 'UP');
+    expect(res.body).toHaveProperty('node', 'URIMAI_KAVALAN_API_PILOT');
     expect(res.body).toHaveProperty('timestamp');
   });
 

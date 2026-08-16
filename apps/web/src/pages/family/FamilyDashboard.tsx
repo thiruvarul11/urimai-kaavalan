@@ -1,9 +1,49 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Banner } from '@urimai-kaavalan/ui';
-import { Scale, FileText, Calendar, ShieldCheck, UserCheck, Bell, ChevronRight, BookOpen } from 'lucide-react';
+import { Scale, FileText, Calendar, ShieldCheck, UserCheck, Bell, ChevronRight, BookOpen, Mic, Plus, Shield } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useLanguage } from '../../context/LanguageContext';
+import { VoiceAssistantModal } from '../../components/VoiceAssistantModal';
+import { OfflineIntakeModal } from '../../components/OfflineIntakeModal';
+import { BailBondNavigator } from '../../components/BailBondNavigator';
+import { BailEligibilityCard } from '../../components/BailEligibilityCard';
+import { BailAssessmentResult } from '@urimai-kaavalan/types';
 
 export const FamilyDashboard: React.FC = () => {
+  const { t } = useLanguage();
+  const [isVoiceOpen, setIsVoiceOpen] = useState(false);
+  const [isOfflineOpen, setIsOfflineOpen] = useState(false);
+
+  const sampleAssessment: BailAssessmentResult = {
+    id: 'eval-demo-1',
+    caseId: 'demo-case-id',
+    eligibilityStatus: 'ELIGIBLE',
+    confidenceBand: 'HIGH',
+    confidenceScore: 0.95,
+    statutoryRef: 'BNSS 2023, Section 479(1)',
+    custodyDaysServed: 45,
+    sentenceThreshold: 0.33,
+    chargesheetDeadlineStatus: 'WITHIN_DEADLINE',
+    factors: [
+      {
+        title: 'Statutory Detention Threshold Met (1/3rd Sentence Served)',
+        status: 'MET',
+        description: 'Undertrial has served 45 days in custody, exceeding the 1/3rd sentence threshold under BNSS Section 479.',
+        sourceRef: 'BNSS 2023, Section 479(1)',
+      },
+      {
+        title: 'First-Time Offender Benefit Applicable',
+        status: 'MET',
+        description: 'No prior criminal record. Eligible for statutory bail on personal bond.',
+        sourceRef: 'BNSS 2023, Section 479 Proviso',
+      },
+    ],
+    recommendedAction: 'File immediate statutory bail application before Magistrate under Section 479 BNSS.',
+    humanReviewStatus: 'PENDING_REVIEW',
+    disclaimer: 'AI-assisted eligibility screening for informational purposes. Final bail decision rests solely with the competent Judicial Court.',
+    createdAt: new Date().toISOString(),
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 pb-16">
       <Banner message="DEMONSTRATION ENVIRONMENT — SYNTHETIC DATA — NOT A REAL CASE" type="demo" />
@@ -16,24 +56,34 @@ export const FamilyDashboard: React.FC = () => {
               <Scale className="w-3.5 h-3.5" />
               <span>FAMILY LEGAL ASSISTANCE PORTAL</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white">Welcome, Kavitha S.</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-white">{t('family.welcome')}: Kavitha S.</h1>
             <p className="text-xs text-slate-400 font-tamil">வணக்கம் — உங்கள் வழக்குகளின் தற்போதைய நிலை</p>
           </div>
 
-          <div className="flex items-center space-x-3">
+          {/* Low Literacy / Quick Action Buttons */}
+          <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
+            <button
+              onClick={() => setIsVoiceOpen(true)}
+              className="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-slate-950 rounded-xl flex items-center space-x-2 shadow-lg transition-all"
+            >
+              <Mic className="w-4 h-4" />
+              <span>{t('voice.title')}</span>
+            </button>
+
+            <button
+              onClick={() => setIsOfflineOpen(true)}
+              className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 rounded-xl flex items-center space-x-2"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Register New Intake</span>
+            </button>
+
             <Link
               to="/family/notifications"
-              className="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg flex items-center space-x-2 text-xs font-semibold"
+              className="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl flex items-center space-x-2"
             >
               <Bell className="w-4 h-4 text-amber-400" />
-              <span>Notifications (2)</span>
-            </Link>
-            <Link
-              to="/family/legal-rights"
-              className="p-2.5 bg-amber-600 hover:bg-amber-500 text-slate-950 rounded-lg flex items-center space-x-2 text-xs font-bold"
-            >
-              <BookOpen className="w-4 h-4" />
-              <span>Know Your Rights</span>
+              <span>Alerts (2)</span>
             </Link>
           </div>
         </div>
@@ -75,10 +125,22 @@ export const FamilyDashboard: React.FC = () => {
           </div>
         </div>
 
+        {/* Explainable Bail Assessment Preview */}
+        <div className="space-y-4">
+          <h2 className="text-xl font-bold text-white flex items-center space-x-2">
+            <Shield className="w-5 h-5 text-amber-400" />
+            <span>AI-Assisted Bail Eligibility Screening</span>
+          </h2>
+          <BailEligibilityCard assessment={sampleAssessment} />
+        </div>
+
+        {/* Surety & Bail Bond Navigator */}
+        <BailBondNavigator />
+
         {/* Case Cards Section */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-white">My Family Cases</h2>
+            <h2 className="text-xl font-bold text-white">{t('family.activeCases')}</h2>
             <Link to="/family/cases" className="text-xs text-amber-400 hover:text-amber-300 font-semibold flex items-center space-x-1">
               <span>View All Cases</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -139,7 +201,7 @@ export const FamilyDashboard: React.FC = () => {
               <ShieldCheck className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-white">Undertrial Legal Rights</h4>
+              <h4 className="text-sm font-bold text-white">{t('family.legalRights')}</h4>
               <p className="text-xs text-slate-400">Simple guide to bail & legal aid rights</p>
             </div>
           </Link>
@@ -152,12 +214,16 @@ export const FamilyDashboard: React.FC = () => {
               <Bell className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-white">Case Hearing Alerts</h4>
+              <h4 className="text-sm font-bold text-white">{t('family.hearingAlerts')}</h4>
               <p className="text-xs text-slate-400">Stay updated on court dates</p>
             </div>
           </Link>
         </div>
       </div>
+
+      {/* Voice AI & Offline Intake Modals */}
+      <VoiceAssistantModal isOpen={isVoiceOpen} onClose={() => setIsVoiceOpen(false)} />
+      <OfflineIntakeModal isOpen={isOfflineOpen} onClose={() => setIsOfflineOpen(false)} />
     </div>
   );
 };

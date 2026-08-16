@@ -17,8 +17,12 @@ import {
   HelpCircle
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useLanguage } from '../context/LanguageContext';
+import { VoiceAssistantModal } from '../components/VoiceAssistantModal';
+import { Mic } from 'lucide-react';
 
 export const LandingPage: React.FC = () => {
+  const { t } = useLanguage();
   const [showLoadingPreview, setShowLoadingPreview] = useState(false);
   const [searchNumber, setSearchNumber] = useState('');
   const [searchResult, setSearchResult] = useState<{
@@ -27,6 +31,7 @@ export const LandingPage: React.FC = () => {
     isError?: boolean;
   } | null>(null);
   const [isSearching, setIsSearching] = useState(false);
+  const [isVoiceOpen, setIsVoiceOpen] = useState(false);
 
   // Legal Aid Inquiry Form State
   const [inquiryName, setInquiryName] = useState('');
@@ -480,6 +485,8 @@ export const LandingPage: React.FC = () => {
           </div>
         </div>
       </section>
+
+      <VoiceAssistantModal isOpen={isVoiceOpen} onClose={() => setIsVoiceOpen(false)} />
     </div>
   );
 };

@@ -85,8 +85,13 @@ export const Login: React.FC = () => {
       case 'JUDICIAL_RESEARCH':
         navigate('/research/dashboard');
         break;
-      case 'ADMIN':
+      case 'NGO':
+        navigate('/ngo/dashboard');
+        break;
       case 'LEGAL_REVIEWER':
+        navigate('/reviewer/dashboard');
+        break;
+      case 'ADMIN':
         navigate('/admin/dashboard');
         break;
       default:
