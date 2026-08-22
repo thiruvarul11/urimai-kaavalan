@@ -43,12 +43,15 @@ COPY packages/validation/package*.json ./packages/validation/
 RUN npm ci --omit=dev
 
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
+COPY --from=builder /app/apps/web/dist ./apps/web/dist
 COPY --from=builder /app/packages ./packages
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/legal-corpus ./legal-corpus
+COPY --from=builder /app/scripts ./scripts
 
+RUN chmod +x ./scripts/render-start.sh
 RUN npx prisma generate --schema=prisma/schema.prisma
 
 EXPOSE 3001
 
-CMD ["node", "apps/api/dist/index.js"]
+CMD ["/bin/sh", "scripts/render-start.sh"]

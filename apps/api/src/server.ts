@@ -1,6 +1,8 @@
 import express, { Express, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import path from 'path';
+import fs from 'fs';
 import { healthRouter } from './routes/health';
 import { authRouter } from './routes/auth';
 import { casesRouter } from './routes/cases';
@@ -84,7 +86,32 @@ export function createServer(): Express {
     res.json({ success: true, provider: 'MockECourtsProvider', result });
   });
 
-  // 6. Global Error Sanitizer (Suppresses stack traces in production)
+  // 6. Serve Web Frontend Static Build (Monorepo Deployment)
+  const candidatePaths = [
+    path.resolve(process.cwd(), 'apps/web/dist'),
+    path.resolve(__dirname, '../web/dist'),
+    path.resolve(__dirname, '../../apps/web/dist'),
+    path.resolve(__dirname, '../../../apps/web/dist'),
+  ];
+  const webDistPath = candidatePaths.find((p) => fs.existsSync(p));
+
+  if (webDistPath) {
+    console.log(`[SERVER FRONTEND] Serving web static build from: ${webDistPath}`);
+    const indexHtmlPath = path.resolve(webDistPath, 'index.html');
+    app.use(express.static(webDistPath));
+    app.get('*', (req: Request, res: Response, next: NextFunction) => {
+      if (req.path.startsWith('/api')) {
+        return next();
+      }
+      res.sendFile(indexHtmlPath, (err) => {
+        if (err && !res.headersSent) {
+          next(err);
+        }
+      });
+    });
+  }
+
+  // 7. Global Error Sanitizer (Suppresses stack traces in production)
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
     const isProduction = process.env.APP_ENV === 'production' || process.env.NODE_ENV === 'production';
 
